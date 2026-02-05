@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulatore Fisica - Wood & Magenta</title>
+    <style>
+        :root {
+            /* Colori */
+            --wood-dark: #3b2416; /* Sfondo tavolo scuro */
+            --paper: #f4e9d5; 
+            --parchment: #fdf5e6; 
+            --ink: #212121;
+            --magenta-frame: #d500f9; /* Cornice Magenta */
+            
+            /* Bottoni */
+            --btn-blue: #0277bd;
+            --btn-red: #c62828;
+            --btn-green: #2e7d32;
+            --btn-orange: #ef6c00;
+        }
+        
+        body {
+            /* Aggiornato font per Cinese Semplificato: Microsoft YaHei, SimHei */
+            font-family: 'Georgia', 'Microsoft YaHei', 'SimHei', serif; 
+            background-color: var(--wood-dark); /* Sfondo tavolo */
+            color: var(--ink);
+            margin: 0; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh; 
+            overflow: hidden;
+        }
+
+        .container { 
+            display: flex; 
+            flex: 1; 
+            padding: 20px; 
+            gap: 20px; 
+            max-width: 1600px; 
+            margin: 0 auto; 
+            width: 100%; 
+            box-sizing: border-box; 
+            height: calc(100vh - 40px); 
+        }
+        
+        /* Pannello Sinistro (Domande e Controlli) */
+        .left-panel { 
+            flex: 1; 
+            background: var(--paper); 
+            border-radius: 8px; 
+            padding: 30px; 
+            display: flex; 
+            flex-direction: column; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6); 
+            overflow-y: auto;
+            border: 1px solid #d7ccc8;
+        }
+        
+        /* Pannello Destro (Risposte - Pergamena con Cornice Magenta) */
+        .right-panel { 
+            flex: 1.5; 
+            background-color: var(--parchment); 
+            /* Cornice Magenta richiesta */
+            border: 6px solid var(--magenta-frame); 
+            border-radius: 4px; /* Leggermente arrotondato */
+            padding: 40px; 
+            display: none; 
+            box-shadow: inset 0 0 60px rgba(0,0,0,0.1), 5px 5px 15px rgba(0,0,0,0.5); 
+            overflow-y: auto; 
+            position: relative;
+        }
+        
+        /* Decorazione interna pergamena (opzionale, per realismo) */
+        .right-panel::before {
+            content: "";
+            position: absolute; top:0; left:0; right:0; bottom:0;
+            border: 1px solid #8e8e8e;
+            margin: 5px;
+            pointer-events: none;
+        }
+
+        h1 { font-variant: small-caps; text-align: center; color: #4e342e; margin-top: 0; border-bottom: 2px solid #8d6e63; padding-bottom: 10px;}
+        h2 { font-variant: small-caps; color: #d81b60; margin-top: 0; border-bottom: 1px dashed #d81b60; padding-bottom: 10px; }
+        
+        /* Select principale */
+        .main-select { 
+            width: 100%; padding: 10px; font-size: 1.1rem; 
+            margin-bottom: 15px; border: 2px solid #8d6e63; 
+            background: #fff; cursor: pointer; color: var(--ink);
+            border-radius: 5px; font-weight: bold;
+        }
+
+        /* Area Bottoni Modalità (Ovali e Colorati) */
+        #mode-selection {
+            display: none;
+            flex-direction: row; /* Affiancati */
+            justify-content: center;
+            gap: 20px;
+            margin: 15px 0;
+            border-top: 1px solid #ccc;
+            padding-top: 20px;
+        }
+
+        .mode-btn {
+            padding: 10px 25px; /* Più piccoli */
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            color: white;
+            font-weight: bold;
+            border-radius: 50px; /* Ovali */
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .mode-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 8px rgba(0,0,0,0.4); }
+        .mode-btn:active { transform: translateY(1px); }
+
+        .btn-interrogazione { background-color: var(--btn-blue); }
+        .btn-ripasso { background-color: var(--btn-red); }
+        
+        /* Area Ripasso */
+        #review-ui {
+            display: none;
+            margin-top: 10px;
+            padding: 15px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 8px;
+        }
+        .review-select { width: 100%; padding: 8px; font-size: 1rem; }
+
+        /* Contenuto Domanda */
+        #content-area { display: none; margin-top: 10px; height: 100%; flex-direction: column;}
+
+        .counter { text-align: center; font-size: 0.9rem; color: #666; font-weight: bold; margin-bottom: 5px; }
+
+        .tools-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+
+        .btn-translate {
+            background: #5d4037; color: white; padding: 6px 15px;
+            font-size: 0.9rem; border-radius: 20px; border: none;
+            cursor: pointer; transition: background 0.3s;
+        }
+        .btn-translate:hover { background: #795548; }
+
+        .btn-back-small {
+            background: #757575; color: white; padding: 6px 15px;
+            font-size: 0.85rem; border-radius: 20px; border: none;
+            cursor: pointer; display: none; /* Mostrato solo in ripasso */
+        }
+        .btn-back-small:hover { background: #616161; }
+
+        .question-text { 
+            font-size: 1.4rem; font-weight: bold; margin: 15px 0; 
+            color: #3e2723; line-height: 1.4;
+            flex-grow: 1; /* Prende spazio */
+        }
+        
+        .ans-content { line-height: 1.8; font-size: 1.2rem; white-space: pre-wrap; }
+
+        /* Controlli Quiz in basso */
+        .quiz-controls { margin-top: auto; display: flex; gap: 10px; padding-top: 20px; flex-wrap: wrap; }
+        
+        .action-btn { 
+            padding: 12px; border: none; color: white; 
+            font-weight: bold; cursor: pointer; flex: 1; 
+            border-radius: 8px; font-size: 1rem;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.2);
+            transition: opacity 0.2s;
+        }
+        .action-btn:hover { opacity: 0.9; }
+        
+        .btn-show { background: var(--btn-orange); }
+        .btn-ok { background: var(--btn-green); }
+        .btn-review { background: var(--btn-red); }
+        .btn-next { background: var(--btn-blue); width: 100%; } /* Tasto Procedi */
+
+        /* Report Finale */
+        #final-report { display:none; text-align: center; flex-direction: column; height: 100%; align-items: center; }
+        #to-review-list { 
+            text-align: left; margin-top: 20px; overflow-y: auto; 
+            flex: 1; background: #fff; padding: 10px; 
+            border-radius: 5px; border: 1px solid #ccc; width: 100%;
+        }
+        .report-item { 
+            padding: 8px; margin: 5px 0; border-bottom: 1px solid #eee; color: #c62828;
+        }
+
+        /* TASTO HOME TONDO E MARRONE */
+        .btn-home-round {
+            background-color: #3e2723; /* Marrone molto scuro */
+            color: #eecda3; /* Testo chiaro */
+            border: 2px solid #5d4037;
+            border-radius: 50px; /* Tondo/Ovale */
+            padding: 8px 25px; /* Piccolo */
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-top: 20px;
+            font-weight: bold;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.4);
+            transition: all 0.2s;
+        }
+        .btn-home-round:hover {
+            transform: scale(1.05);
+            background-color: #5d4037;
+            color: #fff;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="left-panel">
+        <h1>Fisica / 物理学</h1>
+        
+        <select id="topic-select" class="main-select" onchange="onTopicSelect()">
+            <option value="" disabled selected>1. Seleziona Capitolo / 选择章节</option>
+            <option value="onde">Le Onde (波动)</option>
+            <option value="suono">Il Suono (声音)</option>
+            <option value="luce">La Luce (光学)</option>
+            <option value="carica">Carica Elettrica (电荷)</option>
+            <option value="campo">Campo Elettrico (电场)</option>
+            <option value="condensatore">Il Condensatore (电容器)</option>
+        </select>
+
+        <div id="mode-selection">
+            <button class="mode-btn btn-interrogazione" onclick="startMode('quiz')">Interrogazione 🎲</button>
+            <button class="mode-btn btn-ripasso" onclick="startMode('review')">Ripasso 📖</button>
+        </div>
+        
+        <div id="review-ui">
+            <label style="font-weight:bold; display:block; margin-bottom:5px;">Scegli la domanda:</label>
+            <select id="review-select" class="review-select" onchange="onReviewQuestionSelect()">
+                </select>
+        </div>
+
+        <div id="content-area">
+            <div id="counter-display" class="counter"></div>
+            
+            <div class="tools-bar">
+                <button id="back-review-btn" class="btn-back-small" onclick="backToReviewMenu()">⬅ Torna al menu</button>
+                <button id="translate-btn" class="btn-translate" onclick="toggleLanguage()">Traduci / 翻译</button>
+            </div>
+
+            <div id="q-display" class="question-text"></div>
+            
+            <div id="quiz-btn-group" class="quiz-controls" style="display:none;">
+                <button id="rev-btn" class="action-btn btn-show" onclick="reveal()">Mostra Risposta</button>
+                
+                <button id="ok-btn" class="action-btn btn-ok" style="display:none;" onclick="recordAnswer(true)">Capita ✅</button>
+                <button id="bad-btn" class="action-btn btn-review" style="display:none;" onclick="recordAnswer(false)">Da Rivedere ❌</button>
+                
+                <button id="next-btn" class="action-btn btn-next" style="display:none;" onclick="nextQuestion()">Procedi ➡</button>
+            </div>
+
+            <div id="review-btn-group" class="quiz-controls" style="display:none;">
+                 <button class="action-btn btn-show" onclick="reveal()">Mostra Risposta</button>
+            </div>
+        </div>
+
+        <div id="final-report">
+            <h2>Risultato Interrogazione</h2>
+            <p id="score-text" style="font-size: 1.2rem; margin: 10px 0;"></p>
+            <div id="to-review-list"></div>
+            <button class="btn-home-round" onclick="location.reload()">Menu Principale</button>
+        </div>
+    </div>
+
+    <div class="right-panel" id="answer-panel">
+        <h2>Risposta / 答案</h2>
+        <div id="a-display" class="ans-content"></div>
+    </div>
+</div>
+
+<script>
+/* --- DATABASE INTEGRALE (CINESE SEMPLIFICATO) --- */
+const database = {
+    onde: [
+        { q: "Cosa si intende per onda?", q_zh: "什么是「波」(Onda)？", a: `Un'onda è una perturbazione che si propaga nello spazio trasportando energia e quantità di moto, ma non materia`, a_zh: `波是一种在空间中传播的扰动，它传递能量和动量，但不传递物质。` },
+        { q: "In base a quali caratteristiche puoi distinguere le varie onde? (elettromagnetiche, meccaniche, longitudinali, trasversali)", q_zh: "你可以根据哪些特征来区分各种波？（电磁波、机械波、纵波、横波）", a: `Distinzione in base al mezzo di propagazione\nQuesta classificazione separa le onde che richiedono materia da quelle che possono viaggiare nel vuoto:\n• Onde Meccaniche: Sono onde che hanno bisogno di un mezzo materiale (solido, liquido o aeriforme) per potersi propagare. Un esempio tipico è il suono, che può viaggiare nell'aria, nell'acqua o nel terreno, ma non può attraversare il vuoto.\n• Onde Elettromagnetiche: Sono onde che possono propagarsi anche nel vuoto. In questo caso, le grandezze che variano nello spazio e nel tempo sono il campo elettrico e il campo magnetico. Esempi includono la luce, le onde radio, le microonde e i raggi X.\n2. Distinzione in base alla direzione della perturbazione\nQuesta classificazione si basa su come si muovono le particelle del mezzo rispetto alla direzione in cui avanza l'energia dell'onda:\n• Onde Trasversali: Gli elementi del mezzo si spostano in una direzione perpendicolare a quella lungo cui si propaga l'onda. Un esempio è una corda tesa che viene scossa su e giù: la deformazione è verticale, ma l'onda si sposta in orizzontale.\n• Onde Longitudinali: Gli elementi del mezzo si spostano nella stessa direzione dell'onda. Queste onde si propagano attraverso una successione di compressioni e rarefazioni del mezzo. Il suono è un esempio di onda meccanica longitudinale.`, a_zh: `根据传播介质区分\n此分类将需要物质作为介质的波与可在真空中传播的波区分开来：\n• 机械波 (Onde Meccaniche)：需要物质介质（固体、液体或气体）才能传播的波。典型的例子是声音，它可以在空气、水或地面中传播，但无法穿越真空。\n• 电磁波 (Onde Elettromagnetiche)：可以在真空中传播的波。在这种情况下，随空间和时间变化的物理量是电场和磁场。例子包括光、无线电波、微波和X射线。\n\n2. 根据扰动方向区分\n此分类基于介质粒子的运动方向与波能量前进方向的关系：\n• 横波 (Onde Trasversali)：介质元素的移动方向垂直于波的传播方向。例子是上下晃动的绷紧绳索：变形是垂直的，但波是水平移动的。\n• 纵波 (Onde Longitudinali)：介质元素的移动方向与波的方向相同。这些波通过介质的连续压缩和稀疏来传播。声音是机械纵波的一个例子。` },
+        { q: "Cosa si intende per onda periodica e armonica. Definisci le caratteristiche dell’onda periodica.", q_zh: "什么是周期波和谐波？定义周期波的特征。", a: `Un'onda viene definita periodica quando la sua sorgente compie un moto periodico, facendo sì che il suo profilo si ripeta identico a distanze regolari. Se la sorgente oscilla seguendo un moto armonico, l'onda assume un profilo sinusoidale e viene chiamata onda armonica.\nLe caratteristiche principali che definiscono un'onda periodica sono:\n• Profilo dell’onda: è il grafico che rappresenta la variazione della grandezza oscillante (y) in funzione della posizione (x) in un istante di tempo fissato.\n• Lunghezza d’onda (λ): rappresenta la distanza minima dopo la quale il profilo dell’onda torna a riprodursi identico a se stesso. Nel profilo dell'onda, corrisponde alla distanza tra due massimi o due minimi consecutivi.\n• Ampiezza (a): è la differenza tra il valore massimo raggiunto dalla grandezza oscillante e il suo valore di equilibrio.\n• Periodo (T): è la durata di un’oscillazione completa della grandezza oscillante in un punto fissato dello spazio. Il periodo dell’onda è uguale al periodo di oscillazione della sua sorgente.\n• Frequenza (f): indica il numero di oscillazioni che l’onda compie in un punto fissato nell’unità di tempo (1 secondo). Si misura in hertz (Hz) ed è legata al periodo dalla relazione f=1/T.\n• Velocità di propagazione (v): dipende dalle proprietà del mezzo materiale attraversato dall'onda. Per un'onda periodica, può essere calcolata moltiplicando la lunghezza d'onda per la frequenza (v=λ⋅f) o dividendo la lunghezza d'onda per il periodo (v=λ/T).`, a_zh: `当波源进行周期性运动，使波形在固定距离上有规律地重复时，称为周期波。如果波源遵循简谐运动振荡，则波呈现正弦波形，称为谐波。\n定义周期波的主要特征如下：\n• 波形图 (Profilo)：在固定时间点，表示振荡量 (y) 随位置 (x) 变化的图形。\n• 波长 (λ)：波形重复出现的最小距离。在波形图中，对应于两个连续波峰或波谷之间的距离。\n• 振幅 (a)：振荡量达到的最大值与其平衡值之间的差。\n• 周期 (T)：空间中固定点完成一次完整振荡的持续时间。波的周期等于其波源的振荡周期。\n• 频率 (f)：波在单位时间（1秒）内在固定点完成的振荡次数。单位为赫兹 (Hz)，与周期的关系为 f=1/T。\n• 传播速度 (v)：取决于波所穿过的物质介质的特性。对于周期波，可以通过波长乘以频率 (v=λ⋅f) 或波长除以周期 (v=λ/T) 来计算。` },
+        { q: "Cosa si intende per fronte d’onda, raggio d’onda e profilo d’onda.", q_zh: "什么是波前、波射线和波形图？", a: `Fronte d’onda: È definito come un insieme di punti in cui le grandezze che variano al passaggio dell’onda hanno lo stesso valore in ogni istante. Un esempio è l'onda sonora di un petardo, che è un'onda sferica perché i suoi fronti d'onda hanno la forma di sfere concentriche.\n• Raggio d’onda: Sono le rette perpendicolari ai fronti d’onda. In ogni punto dello spazio, i raggi indicano la direzione lungo cui si propaga l’onda. In un'onda sferica i raggi sono semirette uscenti dalla sorgente, mentre in un'onda piana sono paralleli tra loro.\n• Profilo d’onda: È il grafico che rappresenta come varia la grandezza oscillante (y) in funzione della posizione (x), analizzato per un istante di tempo (t) fissato. Il profilo permette di visualizzare l'andamento dell'onda nello spazio in un preciso momento, come se fosse una "fotografia" della perturbazione.`, a_zh: `波前 (Fronte d’onda)：定义为波通过时，变化量在每一时刻具有相同值的所有点的集合。例如爆竹的声波是球面波，因为其波前呈同心球状。\n• 波射线 (Raggio d’onda)：垂直于波前的直线。在空间的每一点，射线指示波传播的方向。在球面波中，射线是从源头射出的射线；而在平面波中，射线彼此平行。\n• 波形图 (Profilo d’onda)：表示振荡量 (y) 随位置 (x) 变化的图形，是在固定时间 (t) 进行分析的。波形图允许我们可视化波在特定时刻的空间趋势，就像是扰动的「照片」。` },
+        { q: "Spiega il fenomeno della diffrazione", q_zh: "解释衍射 (Diffrazione) 现象", a: `La diffrazione è un fenomeno che consiste nel cambiamento della forma geometrica del fronte d’onda quando quest'ultimo incontra una fenditura o un ostacolo.\n• Meccanismo: Ogni volta che un’onda incontra un ostacolo o una fenditura su uno schermo, i suoi fronti d'onda si incurvano, permettendole di aggirare l'ostacolo o di espandersi oltre la fenditura raggiungendo zone che altrimenti resterebbero "in ombra".\n• Condizione necessaria: La diffrazione è evidente e significativa solo quando la fenditura (o l'ostacolo) ha dimensioni paragonabili alla lunghezza d’onda (λ) dell'onda stessa.\n• Diffrazione del suono: È un'esperienza comune. Poiché la voce umana ha lunghezze d'onda nell'ordine del metro (confrontabili con le dimensioni di una porta), le onde sonore si diffrangono attraverso le aperture, permettendoci di sentire chi parla in una stanza vicina anche se non lo vediamo direttamente.\n• Diffrazione della luce: Poiché la luce ha lunghezze d’onda estremamente piccole, la sua diffrazione non è comune nella vita quotidiana e si osserva solo attorno a ostacoli o fenditure molto piccoli. Un esempio scientifico rilevante è l'esperimento di Young, in cui la luce che attraversa delle fenditure genera onde circolari proprio a causa della diffrazione.`, a_zh: `衍射是当波前遇到狭缝或障碍物时，其几何形状发生变化的现象。\n根据提供的资料，以下是理解此现象的关键点：\n• 机制：每当波遇到屏幕上的障碍物或狭缝时，其波前会弯曲，使其能够绕过障碍物或在狭缝后扩散，到达原本应处于「阴影」中的区域。\n• 必要条件：只有当狭缝（或障碍物）的尺寸与波的波长 (λ) 相当（差不多大）时，衍射才明显且重要。\n• 声音的衍射：这是常见的经验。由于人声的波长约为一米（与门的尺寸相当），声波会通过开口发生衍射，使我们即使看不到对方，也能听到隔壁房间的谈话。\n• 光的衍射：由于光的波长极小，日常生活不常观察到其衍射，仅在极小的障碍物或狭缝周围可见。一个相关的科学例子是杨氏实验，其中光穿过狭缝产生圆形波，正是由于衍射。` },
+        { q: "Spiega il fenomeno della rifrazione.", q_zh: "解释折射 (Rifrazione) 现象", a: `La rifrazione è un fenomeno che si verifica quando un'onda (come la luce o il suono) passa da un mezzo a un altro con densità diversa.\n1. Definizione e Meccanismo\nQuando un'onda attraversa la superficie di separazione tra due mezzi, la sua velocità di propagazione cambia. Questo cambiamento di velocità causa solitamente una deviazione della direzione di propagazione dell'onda.\n• Se un raggio passa da un mezzo meno denso a uno più denso (es. dall'aria all'acqua), si piega avvicinandosi alla perpendicolare della superficie.\n• Se passa da un mezzo più denso a uno meno denso (es. dall'acqua all'aria), si allontana dalla perpendicolare. Il fenomeno è regolato da due leggi sperimentali:\n• Prima legge: Il raggio incidente, il raggio rifratto e la perpendicolare alla superficie nel punto di incidenza appartengono allo stesso piano.\n• La seconda legge stabilisce che il rapporto tra il seno dell'angolo di incidenza (i) e il seno dell'angolo di rifrazione (r) è costante ed è uguale al rapporto tra le velocità v1 e v2 con cui l'onda si propaga nei due mezzi.\n\n• Velocità e deviazione: Se un'onda passa da un mezzo dove è più veloce a uno dove è più lenta , il raggio si piega avvicinandosi alla perpendicolare.`, a_zh: `折射是当波（如光或声音）从一种介质进入另一种密度不同的介质时发生的现象。\n根据投影片，以下是理解此现象的重点：\n1. 定义与机制\n当波穿过两种介质的分界面时，其传播速度会改变。这种速度变化通常导致波的传播方向偏折。\n• 如果射线从较疏的介质进入较密的介质（例如从空气到水），它会偏向表面法线。\n• 如果从较密的介质进入较疏的介质（例如从水到空气），它会偏离法线。此现象受两条实验定律规范：\n• 第一定律：入射线、折射线和入射点的表面法线位于同一平面上。\n• 第二定律规定，入射角 (i) 的正弦与折射角 (r) 的正弦之比为常数，且等于波在两种介质中的传播速度 v1 和 v2 之比。\n\n• 速度与偏折：如果波从速度较快的介质进入速度较慢的介质，射线会弯向法线。` },
+        { q: "Spiega il fenomeno dell’interferenza.", q_zh: "解释干涉 (Interferenza) 现象", a: `L’interferenza è un fenomeno che si verifica quando due o più onde provenienti da sorgenti diverse si sovrappongono nella stessa zona di spazio. In questo caso, il loro comportamento segue il principio di sovrapposizione, secondo cui la perturbazione totale generata nel mezzo è uguale alla somma delle perturbazioni che ciascuna onda produrrebbe singolarmente.\nSi possono distinguere due tipi principali di interferenza:\n• Interferenza costruttiva: si verifica quando gli effetti di due o più onde si rafforzano a vicenda. Ciò accade quando le onde sono "in fase", ovvero oscillano insieme nel tempo; se le ampiezze sono uguali, l'onda risultante ha un'ampiezza doppia.\n• Interferenza distruttiva: si verifica quando gli effetti delle onde si indeboliscono o si annullano. Questo accade quando le onde sono in "opposizione di fase" (mentre una è al suo massimo, l'altra è al suo minimo); se hanno la stessa ampiezza, lo spostamento risultante è nullo.\nUn esempio storico fondamentale è l'esperimento di Young (1801), noto come interferenza da doppia fenditura. Inviando un fascio di luce su due fenditure parallele, si osserva su uno schermo una serie di bande di luce alternate a bande scure: le prime sono prodotte dall'interferenza costruttiva, le seconde da quella distruttiva. Questo esperimento è stato decisivo per dimostrare la natura ondulatoria della luce, poiché l'interferenza è un fenomeno caratteristico di tutti i tipi di onde.`, a_zh: `干涉是当两列或多列来自不同源头的波在同一空间区域重叠时发生的现象。在这种情况下，它们的行为遵循叠加原理，即介质中产生的总扰动等于每列波单独产生的扰动之和。\n主要可分为两种类型的干涉：\n• 建设性干涉：当两列或多列波的效应相互增强时发生。这发生在波「同相」时，即它们在时间上一起振荡；如果振幅相同，结果波的振幅会加倍。\n• 破坏性干涉：当波的效应相互减弱或抵消时发生。这发生在波「反相」时（当一个在最大值，另一个在最小值）；如果它们具有相同的振幅，结果位移为零。\n一个重要的历史例子是杨氏实验 (1801)，即双缝干涉。将一束光投射到两条平行狭缝上，在屏幕上观察到一系列明暗交替的条纹：明条纹由建设性干涉产生，暗条纹由破坏性干涉产生。这个实验对于证明光的波动性至关重要，因为干涉是所有类型波的特征现象。` },
+        { q: "Spiega il fenomeno della riflessione.", q_zh: "解释反射 (Riflessione) 现象", a: `Il fenomeno della riflessione si verifica quando un'onda (sia essa meccanica, come il suono, o elettromagnetica, come la luce) incontra un ostacolo che non può attraversare; in questo caso, l'onda viene rinviata all'indietro nel mezzo da cui proviene.\nLe leggi della riflessione\nSperimentalmente si è verificato che questo fenomeno segue due leggi precise, valide per ogni singolo raggio dell'onda:\n1. Prima legge: Il raggio incidente, il raggio riflesso e la retta normale (perpendicolare) alla superficie riflettente nel punto di incidenza appartengono allo stesso piano.\n2. Seconda legge: L’angolo di incidenza  è sempre uguale all’angolo di riflessione . Matematicamente si esprime come i=r`, a_zh: `反射现象发生在波（无论是机械波如声音，还是电磁波如光）遇到无法穿过的障碍物时；在这种情况下，波会被送回其来源的介质中。\n反射定律\n实验证实此现象遵循两条精确的定律，适用于波的每一条射线：\n1. 第一定律：入射线、反射线和入射点反射面的法线（垂直线）属于同一平面。\n2. 第二定律：入射角总是等于反射角。数学上表示为 i=r` }
+    ],
+    suono: [
+        { q: "Cosa si intende per onda sonora?(quali sono le proprietà, velocità, intervallo di udibilità, proprietà dell’onda sonora)", q_zh: "什么是声波？（有哪些性质、速度、可听范围、声波的属性）", a: `Definizione di Onda Sonora\nUn'onda sonora è definita come un'onda meccanica longitudinale.\n• Meccanica: significa che ha bisogno di un mezzo materiale (solido, liquido o aeriforme) per propagarsi e non può viaggiare nel vuoto.\n• Longitudinale: significa che le particelle del mezzo oscillano nella stessa direzione in cui si propaga l'onda.\nProprietà e Propagazione\nL'onda sonora consiste in un alternarsi di compressioni (zone in cui la pressione è maggiore) e rarefazioni (zone in cui la pressione è minore) del mezzo in cui si muove.\n• Sorgente: Ogni onda sonora ha origine da un corpo che vibra (come una lamina o le corde vocali).\n• Ricezione: Quando il suono raggiunge l'orecchio, mette in vibrazione il timpano, che trasmette il movimento agli ossicini e infine al liquido nella coclea, innescando il processo uditivo.\nCaratteristiche dell'Onda Sonora\nIl suono è caratterizzato da tre proprietà principali percepite dall'orecchio umano:\n1. Altezza: permette di distinguere un suono acuto da uno grave. Essa dipende dalla frequenza dell'onda: maggiore è la frequenza, più il suono è alto (acuto).\n2. Intensità: distingue un suono forte (ad alto volume) da uno debole (a basso volume).\n3. Timbro: è la caratteristica che permette di distinguere suoni emessi da sorgenti diverse (es. uno stesso tasto suonato da un piano o da un trombone). Dipende dalla particolare forma del profilo dell'onda sonora.\nVelocità del Suono\nLa velocità di propagazione del suono dipende dalle proprietà e dalla temperatura del mezzo attraversato.\n• In aria a temperatura ambiente: la velocità è di circa 340 m/s.\n• In altri mezzi: il suono viaggia molto più velocemente nei liquidi e nei solidi rispetto all'aria.\nIntervallo di Udibilità\nL'intervallo di udibilità è tra i  tra 20 Hz e 20.000 Hz`, a_zh: `声波的定义\n声波被定义为机械纵波。\n• 机械：意味著它需要物质介质（固体、液体或气体）传播，无法在真空中行进。\n• 纵向：意味著介质粒子的振荡方向与波的传播方向相同。\n性质与传播\n声波由其移动介质中的压缩（压力较高区域）和稀疏（压力较低区域）交替组成。\n• 声源：每个声波都源自振动的物体（如薄片或声带）。\n• 接收：当声音到达耳朵时，使鼓膜振动，将运动传递给听小骨，最后传递给耳蜗中的液体，启动听觉过程。\n声波的特征\n声音由人耳感知的三个主要属性特征：\n1. 音高 (Altezza)：区分高音和低音。取决于波的频率：频率越高，声音越高（尖锐）。\n2. 强度 (Intensità)：区分强音（大音量）和弱音（小音量）。\n3. 音色 (Timbro)：区分不同声源发出的声音的特征（例如钢琴或长号演奏同一个键）。取决于声波波形的特定形状。\n声速\n声音的传播速度取决于所穿越介质的性质和温度。\n• 在干燥空气 (0 °C) 中：声音行进约 332 m/s。\n• 在室温空气中：速度约为 340 m/s。\n• 在其他介质中：声音在液体和固体中的传播速度比在空气中快得多。例如，在水中 (15 °C) 为 1450 m/s，在铁中为 5130 m/s。\n可听范围\n可听范围介于 20 Hz 和 20,000 Hz 之间。` },
+        { q: "Differenza tra rumore e suono.", q_zh: "噪音与声音（乐音）的区别。", a: `In fisica, la distinzione principale tra suono e rumore risiede solitamente nella regolarità della vibrazione:\n1. Suono: Corrisponde a un'onda periodica, in cui la vibrazione della sorgente è regolare e il profilo dell'onda si ripete costantemente nel tempo. All'orecchio appare come una sensazione piacevole e ordinata (come una nota musicale).\n2. Rumore: Corrisponde a una perturbazione non periodica, ovvero un'onda irregolare in cui la frequenza e l'ampiezza variano in modo caotico. All'orecchio appare come una sensazione spesso fastidiosa e priva di una tonalità definita.`, a_zh: `在物理学中，声音和噪音的主要区别通常在于振动的规律性：\n1. 声音 (Suono)：对应于周期波，其中声源的振动是规律的，波形随时间不断重复。听觉上呈现为愉快有序的感觉（如音符）。\n2. 噪音 (Rumore)：对应于非周期性扰动，即频率和振幅混乱变化的不规则波。听觉上呈现为通常令人烦恼且缺乏明确音调的感觉。` },
+        { q: "Eco e rimbombo.", q_zh: "回音 (Eco) 与残响 (Rimbombo)。", a: `Il fenomeno della riflessione di un'onda sonora si verifica quando essa incontra un ostacolo che non può attraversare e, di conseguenza, viene rinviata all'indietro nel mezzo di provenienza. Da questo processo hanno origine i fenomeni dell'eco e del rimbombo.\n• L'Eco: È il risultato della riflessione dell'onda sonora contro una parete.\n• ll calcolo della distanza minima per l'eco si basa sulla capacità dell'orecchio umano di distinguere due suoni solo se separati da almeno 0,1 secondi. Considerando che la velocità del suono è di circa 340 m/s, la distanza minima da una parete riflettente per percepire l'eco è di 17 metri (34 metri tra andata e ritorno). Se la distanza è inferiore, i suoni si sovrappongono creando l'effetto del rimbombo.`, a_zh: `当声波遇到无法穿透的障碍物并因此被反射回原介质时，就会发生声波反射现象。回音和残响现象由此产生。\n• 回音 (Eco)：是声波撞击墙壁反射的结果。\n• 回音最小距离的计算基于人耳区分两个声音的能力，前提是它们至少相隔 0.1 秒。考虑到声速约为 340 m/s，要感知回音，与反射墙的最小距离为 17 米（往返 34 米）。如果距离较小，声音会重叠产生残响 (Rimbombo) 效果。` },
+        { q: "Effetto doppler (incluso il superamento della velocità del suono).", q_zh: "多普勒效应 (Effetto Doppler)（含超音速）。", a: `L'effetto Doppler è il fenomeno fisico per cui la frequenza rilevata dal ricevitore di un’onda periodica dipende dal moto relativo della sorgente e dell'osservatore. Sebbene sia comunemente associato al suono, come nel caso di una sirena che passa, questo effetto interessa tutti i tipi di onde, incluse quelle luminose ed elettromagnetiche.\n 1. Meccanismo Fisico\nIl principio alla base dell'effetto Doppler riguarda la variazione della lunghezza d'onda percepita:\n• Sorgente in avvicinamento: Le creste delle onde raggiungono l'osservatore con una frequenza più elevata. Ciò comporta una riduzione della lunghezza d'onda; nel suono, questo si traduce in una nota più acuta, mentre nella luce l'oggetto appare più azzurro (blueshift).\n• Sorgente in allontanamento: Le onde raggiungono l'osservatore con una frequenza minore. La lunghezza d'onda aumenta, rendendo il suono più grave e la luce più rossa (redshift).\n3. Storia e Conferme\n• Origine: Il fenomeno fu ipotizzato nel 1842 dal fisico austriaco Christian Doppler, inizialmente per spiegare il colore delle stelle doppie.\n• Esperimento del treno: La conferma definitiva avvenne nel 1845, quando il fisico Buys Ballot fece suonare una nota continua a un gruppo di musicisti su un treno in corsa lungo la linea Amsterdam-Utrecht, confermando la variazione di tonalità al passaggio del convoglio.\n\nSuperamento della velocità del suono:\n• In aria a temperatura ambiente, il suono viaggia a circa 340 m/s.\n• Quando un oggetto (come un aereo) raggiunge o supera la velocità del suono, le onde sonore emesse non riescono più a precederlo, accumulandosi e generando una perturbazione di pressione estrema.\n• I sistemi Radar sfruttano l'effetto Doppler per misurare la velocità di oggetti in movimento analizzando la variazione di frequenza delle microonde riflesse.\n5. Applicazioni e Curiosità\n• Astronomia: L'effetto Doppler è uno strumento fondamentale per comprendere l'universo, permettendo di determinare se le galassie si stanno avvicinando o allontanando dalla Terra.\n• Tecnologia: Viene utilizzato nei radar per rilevare il movimento e la velocità di veicoli o altri corpi.`, a_zh: `多普勒效应是一种物理现象，指接收器检测到的周期波频率取决于波源与观察者的相对运动。虽然通常与声音有关（如经过的警笛），但此效应影响所有类型的波，包括光波和电磁波。\n以下是详细信息：\n1. 物理机制\n多普勒效应的基本原理涉及感知波长的变化：\n• 波源接近：波峰以较高频率到达观察者。这导致波长缩短；在声音中表现为音调变高，而在光中物体显得更蓝 (蓝移)。\n• 波源远离：波以较低频率到达观察者。波长增加，使声音变低沉，光线变红 (红移)。\n3. 历史与证实\n• 起源：此现象由奥地利物理学家 Christian Doppler 于 1842 年假设，最初是为了一解释双星的颜色。\n• 火车实验：1845 年物理学家 Buys Ballot 让一组音乐家在行驶于阿姆斯特丹-乌特勒支线的火车上演奏连续音符，确认了列车经过时音调的变化，从而最终证实了此效应。\n\n超越声速：\n• 在室温空气中，声音传播速度约为 340 m/s。\n• 当物体（如飞机）达到或超过声速时，发出的声波无法再超前于它，因此堆叠并产生极端的压力扰动。\n• 雷达系统利用多普勒效应，透过分析反射微波的频率变化来测量移动物体的速度。\n5. 应用与趣闻\n• 天文学：多普勒效应是理解宇宙的基本工具，可用于确定星系是在接近还是远离地球。\n• 科技：用于雷达检测车辆或其他物体的移动和速度。` }
+    ],
+    luce: [
+        { q: "Quali sono le sorgenti della luce.", q_zh: "光有哪些来源？", a: `Sorgenti (Corpi Luminosi): Producono ed emettono i propri raggi di luce.\n• Corpi Illuminati: Non emettono luce propria, ma sono visibili solo perché deviano (riflettono o diffondono) i raggi provenienti da una sorgente luminosa. Essi si dividono in trasparenti, che si lasciano attraversare dalla luce, e opachi, che la bloccano e la diffondono`, a_zh: `光源（发光体）：产生并发射自己的光线。\n• 受照体：不发射自己的光，但之所以可见是因为它们偏折（反射或漫射）来自光源的光线。它们分为透明体（光可穿透）和不透明体（阻挡并漫射光线）。` },
+        { q: "Cosa sono i colori? la luce bianca? Spiega il fenomeno della dispersione della luce.", q_zh: "什么是颜色？白光？解释光的色散现象。", a: `I colori sono la percezione da parte del sistema occhio-cervello di onde luminose che possiedono frequenze e lunghezze d’onda differenti. A ogni specifico colore corrisponde una diversa onda elettromagnetica, definita componente monocromatica della luce. L'insieme di queste onde che l'uomo è in grado di percepire costituisce lo spettro visibile, che comprende lunghezze d'onda (nel vuoto) comprese tra 380 nm (corrispondente al violetto) e 750 nm (corrispondente al rosso).\nLa luce bianca è definita come una miscela di onde elettromagnetiche di diverse frequenze e lunghezze d’onda. La luce del Sole, ad esempio, è bianca e non possiede una singola frequenza o lunghezza d'onda precisa, proprio perché contiene al suo interno tutte le componenti colorate dello spettro visibile.\nIl fenomeno della dispersione della luce consiste nella separazione delle diverse componenti monocromatiche (i colori) che compongono la luce bianca attraverso il processo di rifrazione. Questo fenomeno si verifica perché l'indice di rifrazione di un mezzo trasparente dipende dalla frequenza della luce: colori diversi vengono deviati con angolazioni leggermente differenti mentre attraversano il materiale.\nEcco le applicazioni ed esempi principali della dispersione:\n• Prisma di vetro: se un fascio di luce bianca attraversa un prisma, emerge un ventaglio multicolore poiché ogni componente viene rifratta in modo diverso in base alla sua frequenza.\n• Arcobaleno: è prodotto dalla dispersione della luce solare da parte delle gocce di pioggia, dove ogni singola goccia si comporta come un piccolo prisma.\n• Corpi illuminati: gli oggetti opachi appaiono colorati perché, quando investiti dalla luce bianca, compiono un assorbimento selettivo, trattenendo alcune lunghezze d'onda e diffondendo verso i nostri occhi solo quelle corrispondenti al colore che vediamo.`, a_zh: `颜色是眼睛-大脑系统对具有不同频率和波长的光波的感知。每一特定颜色对应一种不同的电磁波，称为光的单色成分。人类能够感知的这些波的集合构成了可见光谱，包括波长（在真空中）介于 380 nm（对应紫色）和 750 nm（对应红色）之间的波。\n白光被定义为不同频率和波长的电磁波的混合物。例如，太阳光是白色的，并没有单一的精确频率或波长，正是因为它内部包含了可见光谱的所有彩色成分。\n光的色散现象是指通过折射过程分离组成白光的不同单色成分（颜色）。发生这种现象是因为透明介质的折射率取决于光的频率：不同颜色在穿过材料时会以略微不同的角度偏折。\n以下是色散的主要应用和例子：\n• 玻璃棱镜：如果一束白光穿过棱镜，会显现出多彩的扇形，因为每个成分根据其频率被不同程度地折射。\n• 彩虹：由雨滴对太阳光的色散产生，每一滴雨水都像一个小棱镜。\n• 受照体：不透明物体呈现颜色是因为当被白光照射时，它们进行选择性吸收，保留某些波长并仅向我们的眼睛漫射对应于我们所见颜色的波长。` },
+        { q: "Descrivi lo spettro elettromagnetico e definisci qual è la sorgente di un’onda elettromagnetica.", q_zh: "描述电磁波谱并定义电磁波的来源是什么。", a: `Lo spettro elettromagnetico è definito come l’insieme di tutte le frequenze (o lunghezze d’onda) delle onde elettromagnetiche. Queste onde sono generate da cariche elettriche in movimento.\nLa sorgente delle onde elettromagnetiche\nLa dimensione e la natura della sorgente determinano la frequenza e la lunghezza d’onda della radiazione prodotta:\n• Onde radio e microonde: sono generate da cariche libere di muoversi nei conduttori metallici delle antenne, oppure da elettroni liberi e ioni nello spazio.\n• Infrarossi: hanno origine da cariche associate alla rotazione e alla vibrazione delle molecole.\n• Luce visibile, raggi UV e raggi X: sono prodotti da cariche poste all'interno degli atomi attraverso le transizioni atomiche.\n• Raggi gamma: sono generati da cariche situate nei nuclei atomici tramite transizioni nucleari.\nDescrizione dello spettro\nLo spettro è suddiviso in diverse regioni in base alla lunghezza d'onda (λ) e alla frequenza (f):\n1. Onde Radio: hanno le lunghezze d’onda più elevate (da 10 cm a 10 km) e sono usate per le trasmissioni televisive e radiofoniche.\n2. Microonde: utilizzate nella telefonia cellulare, nei radar e nei forni domestici; hanno lunghezze d'onda tra 1 mm e 10 cm.\n3. Radiazione Infrarossa: emessa da tutti i corpi che hanno una temperatura, viene sfruttata nelle termocamere e nella diagnostica medica.\n4. Luce Visibile (Spettro visibile): è l'unica parte dello spettro percepibile dall'occhio umano, con lunghezze d'onda comprese tra 380 nm (violetto) e 750 nm (rosso).\n5. Radiazione Ultravioletta (UV): emessa principalmente dal Sole, ha lunghezze d'onda tra 4 nm e 400 nm; le frequenze più alte (UV-C) sono dannose per l'uomo.\n6. Raggi X: molto energetici, sono ampiamente usati in medicina per radiografie e tomografie.\n7. Raggi Gamma: sono le radiazioni più penetranti e trasportano enormi quantità di energia; sono generate da eventi astronomici estremi o elementi radioattivi. Qui potete approfondire molto anche con la loro applicazione per lo studio dei dipinti`, a_zh: `电磁波谱定义为电磁波所有频率（或波长）的集合。这些波是由运动中的电荷产生的。\n电磁波的来源\n来源的大小和性质决定了所产生辐射的频率和波长：\n• 无线电波和微波：由在天线金属导体中自由移动的电荷，或空间中的自由电子和离子产生。\n• 红外线：源自与分子旋转和振动相关的电荷。\n• 可见光、紫外线和X射线：通过原子跃迁由原子内部的电荷产生。\n• 伽玛射线：通过核跃迁由位于原子核内的电荷产生。\n波谱描述\n波谱根据波长 (λ) 和频率 (f) 分为不同区域：\n1. 无线电波：具有最长的波长（从 10 cm 到 10 km），用于电视和广播传输。\n2. 微波：用于移动电话、雷达和家用微波炉；波长在 1 mm 到 10 cm 之间。\n3. 红外线辐射：由所有具有温度的物体发射，用于热成像仪和医疗诊断。\n4. 可见光（可见光谱）：是人眼唯一可感知的波谱部分，波长介于 380 nm（紫色）和 750 nm（红色）之间。\n5. 紫外线辐射 (UV)：主要由太阳发射，波长在 4 nm 到 400 nm 之间；较高频率 (UV-C) 对人类有害。\n6. X射线：能量极高，广泛用于医学中的X光检查和断层扫描。\n7. 伽玛射线：是最具穿透力的辐射，携带巨大能量；由极端天文事件或放射性元素产生。` },
+        { q: "Definisci il fenomeno della riflessione della luce, riflessione da specchio piano e curvo. Definisci quanti tipi di specchi conosciamo e come facciamo a determinare l’immagine prodotta da uno specchio. Legge dei punti coniugati e ingrandimento lineare.", q_zh: "定义光的反射现象、平面镜与曲面镜反射。定义我们知道几种镜子以及如何确定镜子产生的像。共轭法与线性放大率。", a: `Il fenomeno della riflessione della luce si verifica quando un raggio luminoso incontra una superficie (come uno specchio) che non può attraversare e viene di conseguenza rinviata all'indietro nel mezzo da cui proviene.\nLe Leggi della Riflessione\nSperimentalmente, si è verificato che questo fenomeno segue due leggi fondamentali:\n1. Prima legge: il raggio incidente, il raggio riflesso e la retta normale (perpendicolare) alla superficie nel punto di incidenza appartengono allo stesso piano.\n2. Seconda legge: l'angolo di incidenza è sempre uguale all'angolo di riflessione .\nRiflessione speculare e riflessione diffusa\nA seconda della natura della superficie colpita, la riflessione può manifestarsi in due modi:\n• Riflessione speculare: Avviene su superfici perfettamente levigate, come gli specchi. In questo caso, un fascio di raggi paralleli viene riflesso mantenendo il parallelismo, permettendo la formazione di immagini nitide.\n• Riflessione diffusa (diffusione): Si verifica su superfici scabre o irregolari (ruvide). Poiché ogni punto della superficie ha una diversa inclinazione, i raggi vengono sparpagliati in tutte le direzioni. Anche se ogni singolo raggio soddisfa le leggi della riflessione, l'effetto complessivo è una luce diffusa che ci permette di vedere gli oggetti da diverse angolazioni\n--------------------------------------------------------------------------------\nTipi di Specchi e Immagini Prodotte\nSi distinguono principalmente tre tipologie di specchi:\n1. Specchio Piano: Produce un'immagine virtuale (formata dall'intersezione dei prolungamenti dei raggi riflessi), diritta e delle stesse dimensioni dell'oggetto. L'immagine si trova in una posizione simmetrica rispetto allo specchio: la distanza dell'immagine dallo specchio è uguale a quella dell'oggetto.\n2. Specchio Concavo (Curvo): È costituito dalla superficie interna di una calotta sferica. Le proprietà dell'immagine cambiano in base alla posizione dell'oggetto rispetto al fuoco e al centro: può essere reale o virtuale, capovolta o diritta, ingrandita o rimpicciolita.\n3. Specchio Convesso (Curvo): È costituito dalla superficie esterna della calotta sferica. Produce sempre un'immagine virtuale, diritta e rimpicciolita, utile per visualizzare spazi ampi (come negli incroci o nei negozi).\n\n--------------------------------------------------------------------------------\nDeterminazione dell'Immagine: i Raggi Principali\nPer determinare graficamente la posizione e la natura dell'immagine prodotta da uno specchio curvo (sferico), si utilizza il metodo dei raggi principali, intersecando almeno due dei seguenti raggi:\n• Un raggio parallelo all'asse ottico, che viene riflesso nel fuoco (F).\n• Un raggio che passa per il fuoco, che viene riflesso parallelamente all'asse ottico.\n• Un raggio che passa per il centro di curvatura (C), che viene riflesso su sé stesso.\n\n--------------------------------------------------------------------------------\nLegge dei Punti Coniugati e Ingrandimento Lineare\nLa relazione matematica tra la posizione dell'oggetto e quella dell'immagine è data dalla legge dei punti coniugati: 1/p+1/q=1/f\n Dove:\n• p: distanza dell'oggetto dal vertice dello specchio (sempre positiva).\n• q: distanza dell'immagine (positiva per immagini reali, negativa per virtuali).\n• f: distanza focale (positiva per specchi concavi, negativa per specchi convessi).\nL'ingrandimento lineare (G) indica quanto l'immagine sia più grande o piccola rispetto all'oggetto e si calcola come: G=−q/p\n​Il valore assoluto di G è pari al rapporto tra l'altezza dell'immagine (h′) e quella dell'oggetto (h). Se ∣G∣>1 l'immagine è ingrandita; se G è positivo l'immagine è diritta, mentre se è negativo l'immagine risulta capovolta. Esercitatevi a disegnare le immagini prodotte dagli specchi!!`, a_zh: `光的反射现象发生在光线遇到无法穿透的表面（如镜子）并因此被送回其来源介质时。\n反射定律\n实验证实，此现象遵循两条基本定律：\n1. 第一定律：入射线、反射线和入射点的表面法线（垂直线）属于同一平面。\n2. 第二定律：入射角总是等于反射角。\n镜面反射与漫反射\n根据被照射表面的性质，反射可以表现为两种方式：\n• 镜面反射：发生在完全光滑的表面上，如镜子。在这种情况下，一束平行光线被反射后保持平行，允许形成清晰的像。\n• 漫反射（扩散）：发生在粗糙或不规则表面。由于表面每一点都有不同的倾斜度，光线向各个方向散开。即使每条光线都符合反射定律，整体效果是漫射光，使我们能从不同角度看到物体。\n--------------------------------------------------------------------------------\n镜子的类型与产生的像\n主要区分为三种类型的镜子：\n1. 平面镜：产生虚像（由反射线的延长线相交形成）、正立且与物体大小相同。像的位置相对于镜子是对称的：像到镜子的距离等于物体到镜子的距离。\n2. 凹面镜（曲面）：由球冠的内表面构成。像的性质根据物体相对于焦点和球心的位置而变化：可以是实像或虚像，倒立或正立，放大或缩小。\n3. 凸面镜（曲面）：由球冠的外表面构成。总是产生正立、缩小的虚像，有助于观察广阔空间（如路口或商店）。\n--------------------------------------------------------------------------------\n像的确定：主光线\n为了图解确定曲面镜（球面镜）产生的像的位置和性质，使用主光线法，至少相交以下两条光线：\n• 平行于光轴的光线，反射后通过焦点 (F)。\n• 通过焦点的光线，反射后平行于光轴。\n• 通过曲率中心 (C) 的光线，反射后沿原路返回。\n--------------------------------------------------------------------------------\n共轭法与线性放大率\n物体位置与像位置之间的数学关系由共轭法给出：1/p+1/q=1/f\n其中：\n• p：物体到镜顶点的距离（恒正）。\n• q：像距（实像为正，虚像为负）。\n• f：焦距（凹面镜为正，凸面镜为负）。\n线性放大率 (G) 表示像相对于物体的大小，计算公式为：G=−q/p\nG 的绝对值等于像高度 (h′) 与物体高度 (h) 之比。如果 ∣G∣>1 像被放大；如果 G 为正，像是正立的，如果为负，则是倒立的。` },
+        { q: "Spiega la rifrazione della luce. Spiega come dipenda dagli indici di rifrazione (spiega cos’è l’indice di rifrazione). Descrivi il fenomeno della riflessione totale e il fenomeno del miraggio.", q_zh: "解释光的折射。解释它如何取决于折射率（解释什么是折射率）。描述全反射现象和海市蜃楼现象。", a: `La rifrazione è il fenomeno per cui la luce, passando da un mezzo a un altro con densità differente, subisce una variazione della sua velocità di propagazione e una deviazione della sua direzione. Ad esempio, un raggio che passa dall'aria all'acqua si piega verso la perpendicolare alla superficie di separazione, mentre un raggio che passa dall'acqua all'aria si allontana da essa.\nL'indice di rifrazione (n) è una grandezza caratteristica di ogni mezzo trasparente che descrive quanto la luce rallenti in quel materiale; è definito dal rapporto tra la velocità della luce nel vuoto (c) e la velocità nel mezzo (v), ovvero n=c/v. L'indice di rifrazione del vuoto è pari a 1, mentre per tutti gli altri mezzi trasparenti è maggiore di 1. Il comportamento del raggio è regolato dalla legge di Snell, che stabilisce che il rapporto tra il seno dell'angolo di incidenza  e il seno dell'angolo di rifrazione è costante e uguale al rapporto tra gli indici di rifrazione dei due mezzi: sini/senr= n2/n1.\n\nIl fenomeno della riflessione totale può avvenire esclusivamente quando la luce passa da un mezzo con indice di rifrazione maggiore a uno con indice minore. In questa transizione, all'aumentare dell'angolo di incidenza, aumenta anche l'angolo di rifrazione fino a raggiungere i 90°: l'angolo di incidenza che genera un raggio rifratto radente alla superficie è detto angolo limite. Se l'angolo di incidenza supera l'angolo limite, il raggio non attraversa più la superficie di separazione, ma viene interamente riflesso all'interno del primo mezzo. Esercitatevi a rappresentare visivamente la rifrazione. Il miraggio è un fenomeno ottico causato dalla rifrazione della luce attraverso strati d'aria a temperature differenti. Poiché l'aria calda è meno densa di quella fredda, i raggi luminosi non procedono in linea retta ma si curvano progressivamente attraversando queste variazioni di densità.\nIn presenza di un forte calore al suolo, i raggi provenienti dal cielo scendono verso il basso e, incontrando strati d'aria sempre più caldi e rarefatti, subiscono una deviazione tale da raggiungere un angolo critico. A questo punto avviene la riflessione totale, che "rimbalza" la luce verso l'alto fino all'occhio dell'osservatore. Il cervello, percependo la luce come se provenisse dal terreno, crea l'illusione di uno specchio d'acqua.`, a_zh: `折射是光从一种介质进入另一种密度不同的介质时，其传播速度发生变化且方向发生偏折的现象。例如，从空气进入水的光线会弯向分界面的法线，而从水进入空气的光线则会偏离法线。\n折射率 (n) 是每个透明介质的特征量，描述光在该材料中减速的程度；定义为真空中光速 (c) 与介质中光速 (v) 之比，即 n=c/v。真空的折射率为 1，而所有其他透明介质的折射率均大于 1。光线的行为受斯涅尔定律 (Snell's Law) 规范，该定律规定入射角的正弦与折射角的正弦之比为常数，且等于两种介质折射率之比：sini/senr= n2/n1。\n\n全反射现象仅当光从折射率较大的介质进入折射率较小的介质时才会发生。在此转变中，随着入射角增加，折射角也增加，直到达到 90°：产生沿表面掠过的折射光线的入射角称为临界角。如果入射角超过临界角，光线不再穿过分界面，而是全部反射回第一种介质内部。\n海市蜃楼是由于光穿过不同温度的空气层发生折射而引起的现象。由于热空气比冷空气密度小，光线不沿直线前进，而是在穿过这些密度变化时逐渐弯曲。\n当地面受热强烈时，来自天空的光线向下射去，遇到越来越热且稀薄的空气层，发生偏折直到达到临界角。此时发生全反射，将光线「反弹」向上进入观察者的眼睛。大脑感知光线仿佛来自地面，从而产生水面的错觉。` },
+        { q: "Definisci la lente. Quanti tipi di lenti conosciamo, come si costruisce l’immagine da una lente convergente o divergente. Legge dei punti coniugati e ingrandimento lineare. Quali difetti ottici conosciamo e come si correggono.", q_zh: "定义透镜。我们知道几种透镜，如何构建凸透镜或凹透镜的像。共轭法与线性放大率。我们知道哪些视力缺陷以及如何矫正。", a: `. Definizione e tipi di lenti\nUna lente è un mezzo trasparente delimitato da due superfici curve (o una curva e l'altra piana), in grado di produrre immagini ingrandite o rimpicciolite degli oggetti. Quando un raggio di luce attraversa una lente, subisce due rifrazioni: la prima passando dall'aria alla lente e la seconda dalla lente all'aria.\nSi distinguono principalmente due tipi di lenti sottili:\n• Lenti convergenti: sono più spesse al centro che ai bordi e fanno convergere i raggi paralleli all'asse ottico in un punto detto fuoco (F). Esempi comuni sono la lente d'ingrandimento e gli occhiali per ipermetropi.\n• Lenti divergenti: sono più spesse ai bordi che al centro e fanno divergere i raggi paralleli come se provenissero dal fuoco. Un esempio è lo spioncino della porta o gli occhiali per miopi.\n\n--------------------------------------------------------------------------------\n2. Costruzione dell'immagine\nPer determinare graficamente l'immagine di un punto P prodotta da una lente, si utilizzano almeno due dei tre raggi principali:\n1. Un raggio parallelo all'asse ottico, che viene deviato nel fuoco (nella lente convergente) o il cui prolungamento passa per il fuoco (nella lente divergente).\n2. Un raggio che passa per il centro (O) della lente, che prosegue senza subire alcuna deviazione.\n3. Un raggio che passa per il fuoco (nella convergente), che emerge parallelamente all'asse ottico.\nProprietà delle immagini:\n• Nelle lenti convergenti, la natura dell'immagine cambia a seconda della posizione dell'oggetto: può essere reale o virtuale, capovolta o diritta, ingrandita o rimpicciolita.\n• Nelle lenti divergenti, l'immagine è sempre virtuale, diritta e rimpicciolita.\nEsercitatevi a costruire le immagini!\n--------------------------------------------------------------------------------\n3. Legge dei punti coniugati e Ingrandimento\nLa relazione matematica tra la distanza dell'oggetto dalla lente (p), la distanza dell'immagine (q) e la distanza focale (f) è data dalla legge dei punti coniugati: 1/q+1/p=1/f\nIl valore di f è positivo per le lenti convergenti e negativo per quelle divergenti; q è positivo per le immagini reali e negativo per quelle virtuali. \nL'ingrandimento lineare (G) si calcola come: G=-q/p​\n Il valore assoluto di G indica se l'immagine è più grande (∣G∣>1) o più piccola (∣G∣<1) dell'oggetto. Se G è positivo l'immagine è diritta, se è negativo è capovolta.\n\n--------------------------------------------------------------------------------\n4. Difetti ottici e correzioni\nL'occhio sano forma immagini reali e capovolte direttamente sulla retina. Quando ciò non accade, si verificano difetti visivi:\n• Miopia: l'occhio è troppo convergente e produce l'immagine davanti alla retina; si corregge utilizzando una lente divergente che riporta l'immagine sulla retina.\n• Ipermetropia: l'occhio è poco convergente e l'immagine si formerebbe idealmente dietro la retina; si corregge con una lente convergente.`, a_zh: `1. 透镜的定义与类型\n透镜是由两个曲面（或一个曲面一个平面）界定的透明介质，能够产生物体的放大或缩小像。当光线穿过透镜时，会经历两次折射：第一次是从空气进入透镜，第二次是从透镜进入空气.\n主要区分为两种类型的薄透镜：\n• 凸透镜 (Convergenti)：中心比边缘厚，使平行于光轴的光线会聚于一点，称为焦点 (F)。常见例子是放大镜和远视眼镜。\n• 凹透镜 (Divergenti)：边缘比中心厚，使平行光线发散，仿佛来自焦点。例子是门上的猫眼或近视眼镜。\n--------------------------------------------------------------------------------\n2. 像的构建\n为了图解确定透镜产生的点 P 的像，使用三条主光线中的至少两条：\n1. 平行于光轴的光线，被折射通过焦点（凸透镜）或其延长线通过焦点（凹透镜）。\n2. 通过透镜中心 (O) 的光线，继续行进不发生偏折。\n3. 通过焦点的光线（凸透镜），射出时平行于光轴。\n像的性质：\n• 在凸透镜中，像的性质取决于物体的位置：可以是实像或虚像，倒立或正立，放大或缩小。\n• 在凹透镜中，像总是虚像、正立且缩小的。\n请练习构建像！\n--------------------------------------------------------------------------------\n3. 共轭法与放大率\n物距 (p)、像距 (q) 和焦距 (f) 之间的数学关系由共轭法给出：1/q+1/p=1/f\nf 值对于凸透镜为正，凹透镜为负；q 对于实像为正，虚像为负。\n线性放大率 (G) 计算如下：G=-q/p\nG 的绝对值表示像比物体大 (∣G∣>1) 还是小 (∣G∣<1)。如果 G 为正，像是正立的，如果为负，则是倒立的。\n--------------------------------------------------------------------------------\n4. 视力缺陷与矫正\n健康的眼睛直接在视网膜上形成真实、倒立的像。当这不发生时，会出现视力缺陷：\n• 近视 (Miopia)：眼睛会聚能力太强，在视网膜前形成像；使用凹透镜矫正，将像移回视网膜上。\n• 远视 (Ipermetropia)：眼睛会聚能力不足，像理想上会形成在视网膜后方；使用凸透镜矫正。` },
+        { q: "Spiega la storia che ha determinato la doppia natura della luce soffermandoti sui due esperimenti principali che ne hanno determinato la natura ondulatoria e quella corpuscolare.", q_zh: "解释决定光具有双重性质的历史，重点说明决定其波动性和粒子性的两个主要实验。", a: `La storia della natura della luce è stata caratterizzata da un lungo dibattito tra due correnti di pensiero contrapposte: la teoria ondulatoria, sostenuta da Christian Huygens (1678), e la teoria corpuscolare, promossa da Isaac Newton (1704). Nonostante inizialmente prevalse il prestigio di Newton, due esperimenti fondamentali hanno infine dimostrato che la luce possiede una doppia natura.\n1. La natura ondulatoria: l'esperimento di Young (1801)\nFino all'inizio del XIX secolo la teoria corpuscolare era la più accreditata, ma nel 1801 lo scienziato britannico Thomas Young ribaltò le sorti della disputa con l'esperimento dell'interferenza da doppia fenditura.\n• L'esperimento: Young inviò un fascio di luce su una superficie opaca con due fenditure parallele molto vicine tra loro.\n• L'osservazione: Su uno schermo posto dietro le fenditure non apparvero due semplici strisce di luce, ma una serie di bande luminose alternate a bande scure (frange di interferenza).\n• La conclusione: Questo fenomeno è spiegabile solo se si considera la luce come un'onda. Le fenditure generano onde circolari per diffrazione che, sovrapponendosi, danno origine a un'interferenza costruttiva (bande chiare) dove le creste si rafforzano, e a un'interferenza distruttiva (bande scure) dove gli effetti si annullano. Questo successo, unito ai successivi studi di Maxwell sulle onde elettromagnetiche e di Hertz, portò al trionfo della teoria ondulatoria per tutto il XIX secolo.\n2. La natura corpuscolare: l'effetto fotoelettrico (1905)\nAlla fine dell'Ottocento, la scoperta dell'effetto fotoelettrico mise in crisi il modello puramente ondulatorio, poiché quest'ultimo non riusciva a spiegarne i meccanismi.\n• Il fenomeno: Consiste nell'emissione di elettroni da parte di una lamina metallica quando viene colpita dalla luce. Secondo la teoria ondulatoria, aumentando l'intensità della luce (l'energia dell'onda) sarebbe dovuta aumentare l'energia cinetica degli elettroni emessi; sperimentalmente, invece, aumentava solo il numero di elettroni, mentre la loro velocità rimaneva invariata.\n• L'esperimento/Ipotesi di Einstein: Nel 1905, Albert Einstein risolse l'enigma riprendendo l'idea dei quanti di Max Planck. Egli ipotizzò che la luce fosse composta da pacchetti discreti di energia, chiamati successivamente fotoni.\n• La conclusione: Ogni fotone trasporta un'energia proporzionale alla sua frequenza (E=hf). Nell'impatto, un singolo fotone cede la sua energia a un singolo elettrone: se la frequenza è sufficientemente alta, l'elettrone viene espulso. Questa interpretazione corpuscolare, confermata sperimentalmente da Millikan nel 1915, valse a Einstein il Premio Nobel nel 1921.\nLa sintesi moderna: Doppia Natura\nOggi la fisica riconosce che la luce è un'entità complessa che manifesta una doppia natura, comportandosi come un'onda in fenomeni come l'interferenza e la diffrazione, e come un insieme di particelle (fotoni) in fenomeni come l'effetto fotoelettrico. Nel 1927, Niels Bohr formulò il principio di complementarità, stabilendo che i due aspetti non possono essere osservati contemporaneamente nello stesso esperimento: la luce rivela l'una o l'altra faccia a seconda di come viene interrogata. - Qui dipende da come approfondite, io ho inserito le parti più importanti`, a_zh: `光的性质历史特征在于两个对立思想流派之间的长期辩论：由克里斯蒂安·惠更斯 (1678) 支持的波动理论，和由艾萨克·牛顿 (1704) 提倡的微粒理论。尽管最初牛顿的声望占了上风，但两个基本实验最终证明了光具有双重性质。\n1. 波动性质：杨氏实验 (1801)\n直到19世纪初，微粒理论最受认可，但在1801年，英国科学家托马斯·杨 (Thomas Young) 用双缝干涉实验扭转了争论的局势。\n• 实验：杨将一束光投射到一个不透明表面，上面有两条非常接近的平行狭缝。\n• 观察：在狭缝后的屏幕上，没有出现两条简单的光带，而是出现了一系列明暗交替的光带（干涉条纹）。\n• 结论：只有将光视为波才能解释此现象。狭缝因衍射产生圆形波，叠加后产生建设性干涉（亮带，波峰增强）和破坏性干涉（暗带，效应抵消）。这一成功，加上麦克斯韦后来关于电磁波的研究和赫兹的研究，导致波动理论在整个19世纪的胜利。\n2. 粒子性质：光电效应 (1905)\n19世纪末，光电效应的发现让纯波动模型陷入危机，因为后者无法解释其机制。\n• 现象：当金属片被光照射时会发射电子。根据波动理论，增加光强（波的能量）应该增加发射电子的动能；但实验上，只增加了电子的数量，而它们的速度保持不变。\n• 实验/爱因斯坦的假设：1905年，阿尔伯特·爱因斯坦引用马克斯·普朗克的量子概念解开了谜团。他假设光由离散的能量包组成，后来称为光子。\n• 结论：每个光子携带与其频率成正比的能量 (E=hf)。在撞击中，单个光子将其能量转移给单个电子：如果频率足够高，电子就会被逐出。这种粒子解释在1915年由密立根实验证实，并为爱因斯坦赢得了1921年的诺贝尔奖。\n现代综合：双重性质\n今天物理学承认光是一个复杂的实体，表现出双重性质，在干涉和衍射等现象中表现得像波，在光电效应等现象中表现得像粒子集合（光子）。1927年，尼尔斯·波耳制定了互补原理，规定这两个方面不能在同一个实验中同时观察到：光根据被「询问」的方式揭示其中一面。` },
+        { q: "Spiega perché il colore del cielo è azzurro e la diffusione della luce.", q_zh: "解释为什么天空是蓝色的以及光的散射。", a: `La diffusione della luce è un fenomeno che si verifica quando la radiazione luminosa, colpendo un materiale, viene riemessa in tutte le direzioni possibili. Questo processo è fondamentale per la nostra percezione visiva, poiché la maggior parte degli oggetti che vediamo attorno a noi possiede un colore basato proprio sulla diffusione.\nIl motivo per cui il cielo ci appare azzurro e il sole rosso al tramonto è legato a un particolare tipo di diffusione, nota come diffusione di Rayleigh:\n• Il cielo azzurro di giorno: Quando i raggi del Sole colpiscono l'atmosfera, le molecole di gas agiscono come minuscoli ostacoli che diffondono la luce solare. L'atmosfera diffonde verso l'osservatore preferibilmente le corte lunghezze d'onda, che corrispondono al colore blu e azzurro. Poiché l'azzurro ha una lunghezza d'onda ridotta (circa 440-470 nm), viene sparpagliato più facilmente dalle particelle atmosferiche rispetto ai colori come il rosso.\n• Il tramonto: Al calare del sole, la luce deve attraversare uno spessore di atmosfera molto maggiore per raggiungere i nostri occhi. Durante questo lungo percorso, le lunghezze d'onda corte (blu) vengono diffuse e disperse quasi totalmente; successivamente vengono diffusi via anche il verde e il giallo. Di conseguenza, a superare lo spesso strato atmosferico e ad arrivare direttamente ai nostri occhi sono solo le lunghezze d'onda più lunghe, tipiche dell'arancione e del rosso (610-750 nm).\nIn sintesi, la diffusione è un processo di assorbimento e riemissione selettiva in base alla lunghezza d'onda: l'atmosfera agisce come un filtro che devia l'azzurro durante il giorno e lascia passare il rosso quando la luce deve compiere un tragitto più lungo.`, a_zh: `光的散射 (Diffusione) 是当光辐射撞击材料时，向所有可能方向重新发射的现象。这个过程对于我们的视觉感知至关重要，因为我们周围看到的大多数物体颜色都是基于散射。\n天空呈现蓝色和日落时太阳呈现红色的原因与一种特定类型的散射有关，称为瑞利散射 (Rayleigh scattering)：\n• 白天的蓝天：当太阳光线撞击大气层时，气体分子充当微小的障碍物，散射太阳光。大气层倾向于向观察者散射短波长的光，对应于蓝色和青色。由于青蓝色波长较短（约 440-470 nm），比红色等颜色更容易被大气粒子散射。\n• 日落：太阳西下时，光线必须穿过更厚的大气层才能到达我们的眼睛。在这个漫长的过程中，短波长（蓝色）几乎完全被散射和分散；随后绿色和黄色也被散射掉。因此，只有较长的波长，典型的橙色和红色（610-750 nm），才能穿透厚厚的大气层直接到达我们的眼睛。\n总之，散射是一个基于波长的选择性吸收和重新发射过程：大气层充当过滤器，在白天偏折蓝光，而在光线必须行进更长路径时让红光通过。` }
+    ],
+    carica: [
+        { q: "Cosa si intende per corpo elettricamente carico. Definisci la differenza tra conduttori e isolanti.", q_zh: "什么是带电体？定义导体与绝缘體的区别。", a: `Un corpo si definisce elettricamente carico quando presenta uno squilibrio tra le cariche positive e negative al suo interno.\nCosa si intende per corpo elettricamente carico\nA livello microscopico, la materia è composta da atomi che contengono due tipi di particelle cariche: i protoni (con carica positiva) e gli elettroni (con carica negativa).\n• Stato neutro: In condizioni normali, ogni atomo ha lo stesso numero di protoni e di elettroni; la carica totale è quindi nulla e l'atomo è elettricamente neutro.\n• Elettrizzazione: Un corpo diventa carico quando vengono aggiunti o rimossi elettroni. Se un oggetto perde elettroni, prevalgono le cariche positive dei protoni e il corpo diventa carico positivamente; se acquista elettroni, diventa carico negativamente.\n• Conservazione della carica: Secondo il principio di Franklin, la somma totale delle cariche positive e negative in un sistema isolato rimane costante.\n\n--------------------------------------------------------------------------------\nDifferenza tra conduttori e isolanti\nLa distinzione principale tra questi due tipi di materiali risiede nella mobilità delle cariche elettriche al loro interno.\n1. Conduttori:\n   ◦ Sono materiali che presentano cariche microscopiche mobili.\n   ◦ Nei metalli, in particolare, alcuni elettroni (chiamati elettroni di conduzione) sono liberi di scorrere e spostarsi attraverso il materiale.\n   ◦ L'elettricità può quindi fluire liberamente al loro interno.\n   ◦ Esempi: argento, rame (considerati tra i migliori), ferro, tutti i metalli in generale e anche il corpo umano.\n2. Isolanti (o dielettrici):\n   ◦ In questi materiali, gli elettroni sono ben legati ai nuclei e rimangono confinati all'interno dei singoli atomi.\n   ◦ Nessuna carica microscopica può allontanarsi con facilità dalla propria posizione iniziale.\n   ◦ Di conseguenza, l'elettricità non può spostarsi attraverso di essi.\n   ◦ Esempi: vetro, plastica, PVC.\nÈ importante notare che la distinzione tra isolanti e conduttori non è netta: tutti i materiali possono essere ordinati in base alla loro capacità di lasciar fluire o trattenere la carica elettrica.`, a_zh: `当一个物体内部的正电荷和负电荷不平衡时，该物体就被定义为带电体。\n什么是带电体\n在微观层面上，物质由原子组成，原子包含两种类型的带电粒子：质子（带正电）和电子（带负电）。\n• 中性状态：在正常情况下，每个原子具有相同数量的质子和电子；因此总电荷为零，原子是电中性的。\n• 起电：当添加或移除电子时，物体带电。如果物体失去电子，质子的正电荷占优势，物体带正电；如果获得电子，则带负电。\n• 电荷守恒：根据富兰克林原理，孤立系统中正负电荷的总和保持不变。\n--------------------------------------------------------------------------------\n导体与绝缘体的区别\n这两类材料的主要区别在于其内部电荷的移动性。\n1. 导体：\n   ◦ 是具有可移动微观电荷的材料。\n   ◦ 特别是在金属中，一些电子（称为传导电子）可以自由流动并在材料中移动。\n   ◦ 因此，电流可以在其内部自由流动。\n   ◦ 例子：银、铜（被认为是最好的）、铁、所有金属以及人体。\n2. 绝缘体（或介电质）：\n   ◦ 在这些材料中，电子与原子核紧密结合，并被限制在单个原子内。\n   ◦ 没有微观电荷可以轻易离开其初始位置。\n   ◦ 因此，电流无法穿过它们移动。\n   ◦ 例子：玻璃、塑料、PVC。\n重要的是要注意，绝缘体和导体之间的区别不是绝对的：所有材料都可以根据其允许电荷流动或保持电荷的能力进行排序。` },
+        { q: "Riporta gli esperimenti e i fisici che hanno portato a conoscere le proprietà elettriche dei corpi.", q_zh: "列出导致了解物体电学性质的实验和物理学家。", a: `La conoscenza delle proprietà elettriche dei corpi si è sviluppata attraverso secoli di studi sperimentali, passando da osservazioni magiche a leggi fisiche quantitative. Ecco i principali fisici e gli esperimenti :\n• William Gilbert (1544-1603): È considerato il padre dello studio moderno dell'elettricità. Nel suo trattato De Magnete (1600), dimostrò che molti corpi potevano essere elettrizzati per strofinamento e introdusse il termine "elettrico". Separò i fenomeni elettrici da quelli magnetici, osservando che l'attrazione elettrica può essere schermata da un foglio di carta, a differenza di quella magnetica.\n• Stephen Gray (1666-1736): Scoprì la differenza tra conduttori e isolanti. In un celebre esperimento, riuscì a trasportare l'elettricità per oltre 90 metri usando un filo sospeso con cordicelle di seta (isolanti); sostituendo la seta con fili metallici, la trasmissione cessava. Dimostrò inoltre la conducibilità del corpo umano elettrizzando un ragazzo sospeso.\n• Charles Du Fay (1698-1739): Scoprì l'esistenza di due tipi di elettricità, che chiamò vetrosa e resinosa. Accertò sperimentalmente il principio fondamentale dell'elettrostatica: cariche dello stesso tipo si respingono, mentre cariche di tipo diverso si attraggono.\n• John Canton (1718-1772): Scoprì nel 1753 l'induzione elettrostatica. Dimostrò che un conduttore neutro, posto vicino a un corpo carico (senza contatto), manifesta cariche di segno opposto nella zona più vicina al corpo e cariche dello stesso segno nella zona più lontana.\n• Benjamin Franklin (1706-1790): Formulò il principio di conservazione della carica elettrica, sostenendo che l'elettrizzazione è solo una separazione di cariche positive e negative la cui somma totale rimane costante. È celebre per i suoi esperimenti sull'elettricità atmosferica: facendo volare un aquilone durante un temporale, dimostrò che il fulmine è una scintilla elettrica, portando all'invenzione del parafulmine.\n• G.W. Richmann (1711-1753): Fisico russo che morì fulminato tentando di replicare gli esperimenti di Franklin sui fulmini, evidenziando per la prima volta i pericoli legati alla manipolazione di cariche elevate.\n• Augustin Coulomb (1736-1806): Nel 1788 stabilì la legge quantitativa della forza elettrica (Legge di Coulomb). Dimostrò che la forza di attrazione o repulsione tra due cariche è direttamente proporzionale al prodotto delle cariche e inversamente proporzionale al quadrato della loro distanza.\n• Michael Faraday: Sebbene citato brevemente, il suo contributo è legato alla Gabbia di Faraday, che dimostra come le cariche si distribuiscano solo sulla superficie esterna di un conduttore, creando una schermatura per l'interno`, a_zh: `对物体电学性质的了解是经过几个世纪的实验研究发展起来的，从神奇的观察转变为定量的物理定律。以下是主要的物理学家和实验：\n• 威廉·吉尔伯特 (William Gilbert, 1544-1603)：被认为是现代电学研究之父。在他的著作《磁石论》(De Magnete, 1600) 中，证明了许多物体可以通过摩擦带电，并引入了「电」(electric) 一词。他区分了电现象和磁现象，观察到电吸引力可以被纸张屏蔽，而磁力则不能。\n• 斯蒂芬·格雷 (Stephen Gray, 1666-1736)：发现了导体和绝缘体的区别。在一个著名的实验中，他使用丝线（绝缘体）悬挂的导线成功地传输了超过 90 米的电力；用金属线代替丝线时，传输停止。他还通过使悬挂的男孩带电证明了人体的导电性。\n• 夏尔·杜·费 (Charles Du Fay, 1698-1739)：发现存在两种类型的电，他称之为玻璃电和树脂电。实验证实了静电学的基本原理：同种电荷相斥，异种电荷相吸。\n• 约翰·坎顿 (John Canton, 1718-1772)：于 1753 年发现了静电感应。证明了放置在带电体附近（不接触）的中性导体，在靠近物体的区域显示异种电荷，在较远的区域显示同种电荷。\n• 本杰明·富兰克林 (Benjamin Franklin, 1706-1790)：制定了电荷守恒原理，主张起电只是正负电荷的分离，其总和保持不变。他以大气电学实验闻名：在雷暴期间放风筝，证明闪电是电火花，从而发明了避雷针。\n• G.W. Richmann (1711-1753)：俄国物理学家，在试图复制富兰克林的闪电实验时触电身亡，首次凸显了操作高电荷的危险。\n• 奥古斯丁·库仑 (Augustin Coulomb, 1736-1806)：于 1788 年确立了电力的定量定律（库仑定律）。证明了两个电荷之间的吸引力或排斥力与电荷的乘积成正比，与它们之间距离的平方成反比。\n• 迈克尔·法拉第 (Michael Faraday)：虽然简要提及，但他的贡献与法拉第笼有关，证明电荷仅分布在导体的某些外表面，为内部创建屏蔽。` },
+        { q: "Definisci i vari metodi di elettrizzazione che conosciamo (specificando quali sono adatti per i conduttori e quali per gli isolanti).", q_zh: "定义我们所知的各种起电方法（具体说明哪些适用于导体，哪些适用于绝缘体）。", a: `1. Elettrizzazione per strofinio\n• Materiali adatti: Isolanti e conduttori elettricamente isolati.\n• Meccanismo: Avviene strofinando tra loro due oggetti di materiali diversi. Durante questo processo, alcuni elettroni passano da un corpo all'altro: il corpo che perde elettroni si carica positivamente, mentre quello che li acquista si carica negativamente.\n• Effetto triboelettrico: La tendenza di un materiale a caricarsi in un modo o nell'altro dipende dalla sua posizione nella "serie triboelettrica". Ad esempio, strofinando il PVC con la lana, la lana cede elettroni (caricandosi +) e il PVC li acquista (caricandosi -).\n2. Elettrizzazione per contatto\n• Materiali adatti: Conduttori.\n• Meccanismo: Si verifica quando un conduttore neutro viene messo a diretto contatto con un altro conduttore già carico.\n• Risultato: Il conduttore neutro acquista una carica dello stesso segno di quello già elettrizzato, poiché parte della carica si distribuisce su entrambi i corpi.\n3. Elettrizzazione per induzione (Induzione elettrostatica)\n• Materiali adatti: Conduttori.\n• Meccanismo: Consiste nell'avvicinare un corpo carico a un conduttore neutro senza toccarlo. La vicinanza della carica esterna provoca una separazione delle cariche all'interno del conduttore: le cariche di segno opposto a quello del corpo esterno si accumulano nella zona più vicina, mentre quelle dello stesso segno si allontanano nella parte più distante.\n• Fase finale: Per rendere l'elettrizzazione permanente, il conduttore deve essere solitamente collegato a terra per far defluire le cariche respinte.\n4. Polarizzazione\n• Materiali adatti: Isolanti (dielettrici).\n• Meccanismo: Negli isolanti gli elettroni non sono liberi di muoversi, quindi non avviene una vera e propria migrazione di cariche come nei conduttori. Tuttavia, la vicinanza di un corpo carico causa una ridistribuzione delle cariche all'interno degli atomi e delle molecole stesse (che si allineano o si deformano).\n• Risultato: Si crea una debole carica superficiale che permette all'isolante di manifestare effetti elettrici, come l'attrazione di piccoli pezzetti di carta da parte di una bacchetta di plastica strofinata.`, a_zh: `1. 摩擦起电\n• 适用材料：绝缘体和绝缘的导体。\n• 机制：通过摩擦两个不同材料的物体发生。在此过程中，一些电子从一个物体转移到另一个物体：失去电子的物体带正电，获得电子的物体带负电。\n• 摩擦电效应：材料带电倾向取决于其在「摩擦电序列」中的位置。例如，用羊毛摩擦 PVC，羊毛释放电子（带正电），PVC 获得电子（带负电）。\n2. 接触起电\n• 适用材料：导体。\n• 机制：当中性导体与另一个已带电导体直接接触时发生。\n• 结果：中性导体获得与已带电导体相同符号的电荷，因为部分电荷分布在两个物体上。\n3. 感应起电（静电感应）\n• 适用材料：导体。\n• 机制：将带电体靠近中性导体而不接触。外部电荷的接近引起导体内部电荷分离：与外部物体符号相反的电荷聚集在最近的区域，相同符号的电荷远离到最远的部分。\n• 最终阶段：为了使带电永久化，通常需将导体接地以排斥多余电荷。\n4. 极化\n• 适用材料：绝缘体（介电质）。\n• 机制：在绝缘体中，电子不能自由移动，因此不会发生像导体那样的真正电荷迁移。然而，带电体的接近会导致原子和分子内部的电荷重新分布（排列或变形）。\n• 结果：产生微弱的表面电荷，使绝缘体表现出电效应，例如被摩擦过的塑料棒吸引小纸片。` },
+        { q: "Definisci correttamente la forza elettrica.", q_zh: "正确定义电力。", a: `La forza elettrica è la forza che agisce tra corpi dotati di carica elettrica ed è una delle interazioni fondamentali della fisica.\nLegge di Coulomb\nLa forza che agisce tra due cariche puntiformi (q1 e q2) poste a una distanza (r) è regolata dalla Legge di Coulomb (1788). Le sue proprietà sono:\n• Direzione: agisce a distanza lungo la linea congiungente le due cariche.\n• Modulo: è direttamente proporzionale al prodotto delle cariche e inversamente proporzionale al quadrato della loro distanza.\n• Formula (nel vuoto): F=(k0 q1⋅q2)/r^2\n​Dove k0 è una costante legata alla costante dielettrica del vuoto (ϵ0).`, a_zh: `电力是作用于带电体之间的力，是物理学的基本交互作用之一。\n库仑定律\n作用于距离 (r) 的两个点电荷 (q1 和 q2) 之间的力受库仑定律 (1788) 规范。其性质为：\n• 方向：沿著连接两个电荷的直线远距离作用。\n• 大小：与电荷乘积成正比，与它们之间距离的平方成反比。\n• 公式（在真空中）：F=(k0 q1⋅q2)/r^2\n其中 k0 是与真空介电常数 (ϵ0) 相关的常数。` },
+        { q: "Collegamento tra matematica e la legge di Coulomb.", q_zh: "数学与库仑定律的联系。", a: `Studio della funzione della forza rispetto alla distanza r:\n• Dominio: Poiché la distanza non può essere nulla o negativa nel contesto fisico reale, il dominio considerato è ]0;+∞[. Non ha intersezioni ed è sempre positiva.\n• Andamento (Limiti):\n   ◦ limr→0+F=+∞: matematicamente, se la distanza tende a zero, la forza tende all'infinito.\n   ◦ limr→+∞ F=0+\n: quando le cariche si allontanano infinitamente, la forza tende ad annullarsi.\n• Grafico: Il grafico possiede due asintoti, uno orizzontale (y=0) e uno verticale (x=0).`, a_zh: `力相对于距离 r 的函数研究：\n• 定义域：由于在实际物理环境中距离不能为零或负数，所考虑的定义域是 ]0;+∞[。没有交点且总是正的。\n• 趋势（极限）：\n   ◦ limr→0+F=+∞：数学上，如果距离趋于零，力趋于无限大。\n   ◦ limr→+∞ F=0+：当电荷无限远离时，力趋于消失。\n• 图形：图形有两条渐近线，一条水平 (y=0) 和一条垂直 (x=0)。` },
+        { q: "Analogie e differenze tra la legge di Coulomb e la forza gravitazionale.", q_zh: "库仑定律与万有引力的异同。", a: `La legge di Coulomb e la forza gravitazionale presentano profonde somiglianze strutturali, ma differiscono per la natura delle proprietà coinvolte e per il tipo di interazione che generano.\nAnalogie tra le due forze\n• Azione a distanza: Entrambe le forze agiscono tra corpi che non sono necessariamente in contatto, lungo la linea retta che congiunge i loro centri.\n• Dipendenza dalla distanza: In entrambi i casi, l'intensità della forza è inversamente proporzionale al quadrato della distanza (1/r^2) tra i corpi.\n• Proporzionalità diretta: Entrambe sono direttamente proporzionali al prodotto delle proprietà fisiche che le generano: le cariche per la forza elettrica e le masse per quella gravitazionale.\nDifferenze tra le due forze\n• Natura della sorgente: La forza gravitazionale è dovuta alle masse, che sono sempre positive, mentre la forza elettrica è dovuta alle cariche, che possono essere positive o negative.\n• Verso della forza: La gravità ha sempre verso attrattivo, mentre la forza elettrica può essere attrattiva (tra cariche di segno opposto) o repulsiva (tra cariche dello stesso segno).\n• Influenza del mezzo: La forza elettrica risente fortemente del materiale in cui sono immerse le cariche, mentre la forza gravitazionale non viene influenzata dal mezzo.`, a_zh: `库仑定律和万有引力呈现深刻的结构相似性，但在涉及的性质本质和产生的交互作用类型上有所不同。\n两种力的相似点\n• 超距作用：两种力都作用于不一定接触的物体之间，沿著连接其中心的直线。\n• 距离依赖性：在两种情况下，力的大小与物体间距离的平方 (1/r^2) 成反比。\n• 正比关系：两者都与产生它们的物理性质的乘积成正比：电力是电荷，重力是质量。\n两种力的不同点\n• 源的性质：重力由质量产生，质量总是正的；而电力由电荷产生，可以是正的或负的。\n• 力的方向：重力总是吸引的，而电力可以是吸引的（异种电荷）或排斥的（同种电荷）。\n• 介质的影响：电力强烈受电荷所处材料的影响，而重力不受介质影响。` },
+        { q: "Definisci la polarizzazione del dielettrico e come influenza la forza di Coulomb (costante dielettrica relativa).", q_zh: "定义介电质的极化及其如何影响库仑力（相对介电常数）。", a: `La polarizzazione è definita come la ridistribuzione di cariche che avviene entro gli atomi e le molecole di un isolante (detto anche dielettrico) a causa della vicinanza di un corpo elettrizzato.\nMeccanismo della polarizzazione\nIn un materiale isolante, gli elettroni sono ben legati ai nuclei e non possono spostarsi liberamente. Tuttavia, in presenza di una carica esterna, le cariche microscopiche subiscono degli spostamenti limitati:\n• Polarizzazione per orientamento: Se le molecole sono già polari, esse si allineano con la carica esterna.\n• Polarizzazione per deformazione: Se l'atomo non è polare, esso prima si deforma (una parte viene respinta e l'altra attratta dalla carica esterna) e successivamente si allinea.\nInfluenza sulla forza di Coulomb\nQuesto fenomeno ha l'effetto di attenuare l'intensità delle cariche elettriche immerse nel mezzo. L'orientamento delle cariche del dielettrico neutralizza parzialmente le cariche puntiformi poste in esso, causando una diminuzione della forza di Coulomb rispetto a quella che si avrebbe nel vuoto.\nLa costante dielettrica relativa (ϵr)\nLa costante dielettrica relativa è il parametro che caratterizza ogni materiale isolante e misura di quanto la forza elettrica viene ridotta nel mezzo rispetto al vuoto.\n• Valore: Per ogni mezzo materiale è ϵr ≥1, mentre per il vuoto è esattamente pari a 1.\n• Effetto matematico: Nella formula della forza di Coulomb, la costante compare al denominatore, indicando che la forza in un mezzo è sempre minore di quella nel vuoto (Fmezzo<Fvuoto).`, a_zh: `极化定义为由于带电体接近，在绝缘体（也称为介电质）的原子和分子内发生的电荷重新分布。\n极化机制\n在绝缘材料中，电子与原子核紧密结合，不能自由移动。然而，在存在外部电荷的情况下，微观电荷会发生有限的位移：\n• 取向极化：如果分子已经是极性的，它们会与外部电荷对齐。\n• 变形极化：如果原子不是极性的，它首先变形（一部分被外部电荷排斥，另一部分被吸引），然后对齐。\n对库仑力的影响\n此现象具有减弱浸没在介质中的电荷强度的效果。介电质电荷的取向部分抵消了其中的点电荷，导致库仑力相对于真空中的力减小。\n相对介电常数 (ϵr)\n相对介电常数是表征每种绝缘材料的参数，衡量电力在介质中相对于真空减少了多少。\n• 数值：对于每种物质介质，ϵr ≥1，而对于真空，恰好等于 1。\n• 数学效果：在库仑力公式中，该常数出现在分母中，表示介质中的力总是小于真空中的力 (F介质 < F真空)。` },
+        { q: "Cosa succede se si pone un eccesso di carica in un conduttore e cos’è la gabbia di Faraday.", q_zh: "如果将多余电荷放置在导体中会发生什么？什么是法拉第笼？", a: `Quando viene posto un eccesso di carica in un conduttore, le cariche elettriche si distribuiscono tutte sulla sua superficie esterna. Questo comportamento è reso possibile dalla natura stessa dei materiali conduttori, nei quali le cariche elettriche sono libere di muoversi e scorrere.\nLa gabbia di Faraday è un sistema di schermatura che sfrutta questo principio fisico. In una configurazione a gabbia, il conduttore impedisce il passaggio di cariche elettriche esterne verso l'interno; Michael Faraday dimostrò infatti che, distribuendosi le cariche solo sulla superficie esterna, l'interno rimane protetto dagli effetti elettrici esterni`, a_zh: `当多余电荷被放置在导体中时，所有电荷都会分布在其外表面上。这种行为之所以可能，是因为导体材料本身的性质，其中电荷可以自由移动和流动。\n法拉第笼是利用这一物理原理的屏蔽系统。在笼式配置中，导体阻止外部电荷向内部通过；迈克尔·法拉第实际上证明了，由于电荷仅分布在外表面，内部仍受到保护，免受外部电效应影响。` }
+    ],
+    campo: [
+        { q: "Definisci il concetto di campo e campo elettrico. Definisci e rappresenta le linee di forza del campo. ", q_zh: "定义场和电场的概念。定义并表示场的电场线。", a: `Il concetto di campo in fisica è stato introdotto per spiegare come le forze (come quella gravitazionale o elettrica) possano agire tra corpi non in contatto tra loro. In termini matematici, un campo vettoriale è una funzione che associa a ogni punto dello spazio uno e un solo vettore, definendone modulo, direzione e verso.\nIl Campo Elettrico\nIl campo elettrico è definito come una deformazione dello spazio prodotta dalla presenza di una carica elettrica, chiamata carica generatrice (Q).\nEcco le sue caratteristiche principali:\n• Natura vettoriale: È una grandezza vettoriale che indica alle altre cariche in che direzione spostarsi.\n• Indipendenza dalla carica di prova: Il campo dipende esclusivamente dalla carica generatrice (Q) e dalle proprietà dello spazio, non dalla carica di prova (q) utilizzata per misurarlo.\n• Definizione matematica: Il suo modulo in un punto P è dato dal rapporto tra la forza elettrica (F) che agisce su una carica di prova posta in quel punto e il valore della carica di prova stessa: E= F/q (N/C)\n• Carica di prova: Per esplorare il campo si usa una carica puntiforme così piccola da non modificare, con la propria forza, il sistema che si intende studiare.\nUna visualizzazione intuitiva descrive le cariche positive come creatrici di "montagnette" nello spazio, mentre le cariche negative creano delle "buche": le cariche positive tendono a scendere verso le buche, mentre quelle negative tendono a risalire verso le montagne.\n\n--------------------------------------------------------------------------------\nLe Linee di Forza (o di Campo)\nPer visualizzare il campo elettrico si utilizzano le linee di campo, ovvero delle frecce che rappresentano la direzione della deformazione dello spazio.\nProprietà e Rappresentazione\n\n1. Verso: Le linee di campo hanno origine dalle cariche positive (sono uscenti) e terminano nelle cariche negative (sono entranti).\n2. Tangenza: In ogni punto dello spazio, la linea di campo è tangente al vettore campo elettrico.\n3. Densità: Le linee sono più fitte (dense) dove il campo è più intenso (vicino alla carica generatrice) e si diradano dove il campo è più debole.\n4. Configurazioni comuni:\n    ◦ Carica puntiforme: Le linee sono semirette che partono dalla carica (positive) o arrivano ad essa (negative).\n    ◦ Dipolo elettrico (cariche opposte): Le linee partono dalla carica positiva e finiscono in quella negativa, incurvandosi.\n    ◦ Cariche dello stesso segno: Le linee di campo si respingono a vicenda, riflettendo la forza repulsiva tra le cariche.`, a_zh: `物理学中引入场的概念，是为了解释力（如重力或电力）如何在不相互接触的物体之间作用。在数学术语中，矢量场是一个将空间中每的一点与唯一一个矢量相关联的函数，定义其大小、方向和指向。\n电场\n电场定义为由电荷（称为源电荷 Q）存在而产生的空间变形。\n以下是其主要特征：\n• 矢量性质：它是一个矢量，指示其他电荷移动的方向。\n• 与测试电荷无关：场仅取决于源电荷 (Q) 和空间性质，而不取决于用于测量它的测试电荷 (q)。\n• 数学定义：其在点 P 的大小由作用于该点测试电荷的电力 (F) 与测试电荷值本身之比给出：E= F/q (N/C)。\n• 测试电荷：为了探测电场，使用一个极小的点电荷，以免其自身的力改变所研究的系统。\n一种直观的可视化描述将正电荷视为在空间中创造「小山」，而负电荷创造「坑洞」：正电荷倾向于下坡进入坑洞，而负电荷倾向于上坡爬向山顶。\n--------------------------------------------------------------------------------\n电场线（或力线）\n为了可视化电场，使用电场线，即代表空间变形方向的箭头。\n性质与表示\n1. 指向：电场线源自正电荷（发出），终止于负电荷（进入）。\n2. 切线：在空间的每一点，电场线与电场矢量相切。\n3. 密度：在场较强的地方（靠近源电荷），线较密集；在场较弱的地方，线较稀疏。\n4. 常见配置：\n    ◦ 点电荷：线是从电荷发出（正）或到达电荷（负）的射线。\n    ◦ 电偶极（异种电荷）：线从正电荷出发，弯曲并终止于负电荷。\n    ◦ 同种电荷：电场线相互排斥，反映电荷之间的排斥力。` },
+        { q: "Definisci il concetto di lavoro in fisica e come si può definire il lavoro per la forza elettrostatica (forza conservativa ed energia potenziale elettrica). ", q_zh: "定义物理学中的功的概念，以及如何定义静电力的功（保守力和电势能）。", a: ` In fisica, il concetto di lavoro (L) esprime l’energia scambiata quando una forza agisce su un corpo causandone uno spostamento. Nello studio dell'elettrostatica, se una carica di prova q si sposta da un punto A a un punto B sotto l'azione della forza elettrica (F) generata da una carica Q, tale forza compie un lavoro definibile come il prodotto della forza per lo spostamento (LAB=F⋅S).\n\n1. La Forza Elettrostatica come Forza Conservativa\nLa forza elettrostatica è definita forza conservativa. Questa è una proprietà fondamentale che implica due conseguenze matematiche e fisiche:\n• Il lavoro compiuto dalla forza per spostare la carica tra due punti non dipende dal percorso seguito, ma esclusivamente dalla posizione iniziale (A) e dalla posizione finale (B).\n• È possibile definire una funzione chiamata energia potenziale elettrica (U), tale per cui il lavoro è pari alla differenza tra l'energia nel punto iniziale e quella nel punto finale: LAB\n​=UA−UB.\n2. L'Energia Potenziale Elettrica (U)\nL'energia potenziale elettrica è l'energia che un corpo carico possiede a causa della sua posizione all'interno di un campo elettrico.\n• Meccanismo: Quando due cariche dello stesso segno vengono avvicinate, esse si respingono; per muoverle l'una verso l'altra è necessario compiere un lavoro contro la forza di repulsione. Questo lavoro viene "immagazzinato" dal sistema sotto forma di energia potenziale.\n• Analogia: È un concetto molto simile all'energia potenziale gravitazionale: così come sollevando un oggetto si compie lavoro contro la gravità accumulando energia, spostando cariche contro la forza elettrica si accumula energia potenziale elettrica.\n• Formula: Per due cariche puntiformi q e Q a distanza r, l'energia è data da: U=(KqQ)/r\n​L'unità di misura nel Sistema Internazionale è il Joule (J).`, a_zh: `在物理学中，功 (L) 的概念表示当力作用于物体并引起位移时所交换的能量。在静电学研究中，如果测试电荷 q 在由电荷 Q 产生的电力 (F) 作用下从点 A 移动到点 B，该力作的功定义为力与位移的乘积 (LAB=F⋅S)。\n\n1. 静电力作为保守力\n静电力被定义为保守力。这是一个基本属性，意味着两个数学和物理后果：\n• 力将电荷在两点之间移动所作的功不取决于所遵循的路径，而仅取决于初始位置 (A) 和最终位置 (B)。\n• 可以定义一个称为电势能 (U) 的函数，使得功等于初始点能量与最终点能量之差：LAB = UA - UB。\n2. 电势能 (U)\n电势能是带电体因其在电场中的位置而拥有的能量。\n• 机制：当两个同号电荷靠近时，它们会排斥；为了使它们相互靠近，必须对抗排斥力作功。这个功以电势能的形式「储存」在系统中。\n• 类比：这与重力势能的概念非常相似：就像举起物体是对抗重力作功并积累能量一样，对抗电力移动电荷也会积累电势能。\n• 公式：对于距离 r 的两个点电荷 q 和 Q，能量为：U=(KqQ)/r\n国际单位制中的测量单位是焦耳 (J)。` },
+        { q: " Definisci il concetto di differenza di potenziale elettrica e moto spontaneo delle cariche elettriche. ", q_zh: "定义电势差的概念和电荷的自发运动。", a: ` Il potenziale elettrico (V) è una grandezza scalare che caratterizza il "dislivello energetico" dei vari punti dello spazio indipendentemente dalla carica di prova utilizzata per misurarlo.\n• Definizione: Mentre il campo elettrico può essere immaginato come la "pendenza" di una collina, il potenziale ne rappresenta l'altezza (o profondità). Si ricava dividendo l'energia potenziale per la carica di prova V = U/q dunque V=KQ/r \n• Importanza della differenza (ΔV): Ciò che conta davvero per il movimento delle cariche non è il valore assoluto del potenziale in un singolo punto, ma la differenza di potenziale, ovvero il "dislivello" tra due punti.\n• Unità di misura: Si misura in Volt (V), che corrispondono a Joule su Coulomb (J/C).\nMoto Spontaneo delle Cariche Elettriche\nIl moto spontaneo avviene quando le cariche si muovono spinte esclusivamente dalla forza elettrica (lavoro positivo), senza l'intervento di forze esterne. Il comportamento varia drasticamente in base al segno della carica:\n1. Cariche Positive: Tendono a spostarsi spontaneamente da punti a potenziale più alto verso punti a potenziale più basso. Usando l'analogia geografica, le cariche positive "scendono il pendio" naturale del potenziale.\n2. Cariche Negative: Si spostano spontaneamente da punti a potenziale più basso verso punti a potenziale più alto. Esse agiscono in modo opposto, ovvero "risalgono il pendio" verso zone a potenziale maggiore.\nIn sintesi, il potenziale elettrico fornisce una mappa energetica dello spazio, e la differenza di potenziale agisce come la causa che determina in quale direzione le cariche inizieranno a fluire spontaneamente.`, a_zh: `电势 (V) 是一个标量，用于描述空间中各点的「能量落差」，与用于测量的测试电荷无关。\n• 定义：如果将电场想象成山丘的「坡度」，那么电势代表其高度（或深度）。它是通过将电势能除以测试电荷得出的 V = U/q，因此 V=KQ/r。\n• 差异的重要性 (ΔV)：对于电荷运动真正重要的不是单个点的电势绝对值，而是电势差，即两点之间的「落差」。\n• 测量单位：以伏特 (V) 测量，对应于焦耳/库仑 (J/C)。\n电荷的自发运动\n当电荷仅在电力推动下移动（正功），没有外力干预时，发生自发运动。行为根据电荷的符号急剧变化：\n1. 正电荷：倾向于自发地从电势较高的点移动到电势较低的点。使用地理类比，正电荷顺着电势的自然「斜坡」下降。\n2. 负电荷：自发地从电势较低的点移动到电势较高的点。它们以相反的方式行动，即向电势较高的区域「爬坡」。\n总之，电势提供了空间的能量地图，而电势差则是决定电荷开始自发流动方向的原因。` }
+    ],
+    condensatore: [
+        { 
+            q: "Definisci il condensatore. Descrivi gli elementi costituenti un condensatore a facce piane e parallele.", 
+            q_zh: "定义电容器。描述平行板电容器的组成元件。", 
+            a: `Un condensatore è un dispositivo fisico in grado di accumulare quantità di carica elettrica più o meno elevate in funzione della differenza di potenziale a cui è sottoposto. Può essere immaginato come un "serbatoio" di energia elettrica disponibile per essere poi rilasciata.\nNello specifico, un condensatore a facce piane e parallele (o condensatore piano) è costituito dai seguenti elementi fondamentali:\n• Armature: sono due piastre conduttrici piane e parallele tra loro, caratterizzate da una medesima superficie (sezione S). Quando il dispositivo viene caricato, le due armature ospitano cariche uguali in modulo ma di segno opposto (+Q e −Q).\n• Dielettrico: è un materiale isolante che viene interposto nell'intercapedine tra le due armature. La natura di questo materiale e la sua costante dielettrica influenzano la capacità del dispositivo di trattenere la carica.\n• Distanza (d): rappresenta lo spazio che separa le due armature.\nIl campo elettrico generato all'interno di questo sistema è uniforme (con intensità, direzione e verso costanti in ogni punto), e le sue linee di forza sono parallele ed equidistanti. La capacità di un tale condensatore è direttamente proporzionale alla superficie delle armature e alla costante dielettrica del mezzo, mentre è inversamente proporzionale alla distanza che le separa.`, 
+            a_zh: `电容器是一种物理装置，能够根据其受到的电势差积累或多或少的电荷。可以将其实像为可用的电能「储存槽」。\n具体而言，平行板电容器由以下基本元件组成：\n• 极板：两块平行的导电板，具有相同的表面积 (截面 S)。充电时，两块极板带有等量异号电荷 (+Q 和 -Q)。\n• 介电质：插入两极板之间空隙的绝缘材料。该材料的性质及其介电常数影响装置保持电荷的能力。\n• 距离 (d)：代表分隔两极板的空间。\n在此系统内部产生的电场是均匀的（各点强度、方向和指向恒定），其力线平行且等距。此类电容器的电容与极板表面积及介质的介电常数成正比，与分隔距离成反比。` 
+        },
+        { 
+            q: "Definisci la capacità di un condensatore e come dipenda dalle sue caratteristiche geometriche.", 
+            q_zh: "定义电容器的电容，以及它如何取决于几何特征。", 
+            a: `La capacità (C) di un condensatore è una grandezza fisica che indica quanto "spazio elettrico" è disponibile nel dispositivo per immagazzinare carica. Viene definita matematicamente come il rapporto tra la carica (Q) presente sulle armature e la differenza di potenziale (ΔV) applicata ai suoi capi: C=Q/ΔV\n L'unità di misura della capacità nel Sistema Internazionale è il Farad (F).\nDipendenza dalle caratteristiche geometriche e fisiche\nPer un condensatore piano (a facce piane e parallele), la capacità non è un valore arbitrario, ma dipende strettamente dalla sua struttura costruttiva. Sperimentalmente si è osservato che essa è:\n1. Direttamente proporzionale alla superficie (S): maggiore è l'area delle armature conduttrici, maggiore è la quantità di carica che il condensatore può accumulare.\n2. Inversamente proporzionale alla distanza (d): più le armature sono vicine tra loro, più aumenta la capacità del dispositivo di trattenere la carica.\n3. Direttamente proporzionale alla costante dielettrica (ϵ): la capacità dipende anche dal materiale isolante interposto tra le armature. Inserendo un dielettrico con una costante dielettrica assoluta elevata, la capacità aumenta.\nIn sintesi, per aumentare la capacità di un condensatore è necessario aumentare la superficie delle piastre, diminuire la distanza che le separa o utilizzare un isolante migliore. Tuttavia, esiste un limite fisico: se la distanza è troppo ridotta o la differenza di potenziale troppo alta, il campo elettrico può superare la rigidità dielettrica dell'isolante, provocando una scarica che rompe il condensatore.`, 
+            a_zh: `电容器的电容 (C) 是一个物理量，表示装置中有多少「电空间」可用于储存电荷。数学定义为极板上的电荷 (Q) 与施加在其两端的电势差 (ΔV) 之比：C=Q/ΔV。\n国际单位制中的测量单位是法拉 (F)。\n几何和物理特征的依赖性\n对于平行板电容器，电容不是任意值，而是严格取决于其构造结构。实验观察到它是：\n1. 与表面积 (S) 成正比：导电极板的面积越大，电容器能积累的电荷量就越大。\n2. 与距离 (d) 成反比：极板靠得越近，装置保持电荷的能力就越强。\n3. 与介电常数 (ϵ) 成正比：电容还取决于极板间插入的绝缘材料。插入具有高绝对介电常数的介质，电容会增加。\n总之，要增加电容器的电容，必须增加极板面积、减少分隔距离或使用更好的绝缘体。然而存在物理限制：如果距离太小或电势差太高，电场可能超过绝缘体的介电强度，导致击穿电容器的放电。` 
+        },
+        { 
+            q: "Definisci il campo elettrico all’interno del condensatore e come dipenda dalla differenza di potenziale. Definisci la rigidità dielettrica del condensatore.", 
+            q_zh: "定义电容器内部的电场及其与电势差的关系。定义电容器的介电强度。", 
+            a: `Il campo elettrico all'interno di un condensatore piano è di tipo uniforme. Questo significa che, in ogni punto tra le armature (fatta eccezione per le zone in prossimità dei bordi), il vettore campo elettrico mantiene intensità, direzione e verso costanti. Graficamente, questa uniformità viene rappresentata con linee di forza parallele ed equidistanti tra loro.\nDipendenza dalla differenza di potenziale\nL'intensità del campo elettrico è strettamente legata alla tensione applicata al dispositivo:\n• Proporzionalità diretta: al crescere della differenza di potenziale (ΔV) ai capi del condensatore, l'intensità del campo elettrico aumenta proporzionalmente.\n• Relazione con la distanza: l'intensità del campo dipende anche dalla distanza (d) tra le armature; a parità di potenziale, più le armature sono vicine (valore di d piccolo), più il campo elettrico diventa intenso.\nLa rigidità dielettrica\nLa rigidità dielettrica è definita come il valore massimo del campo elettrico che un materiale isolante può sopportare prima di perdere la sua capacità isolante.\nOgni materiale dielettrico posto tra le armature ha un limite fisico di resistenza:\n• Rottura dell'isolante: se il campo elettrico generato supera il valore della rigidità dielettrica, l'isolante "si rompe" e diventa improvvisamente un conduttore.\n• Scarica delle armature: in questo stato critico, le cariche accumulate sulle armature si neutralizzano scaricandosi attraverso il dielettrico, provocando il malfunzionamento definitivo del condensatore.\nPer questa ragione, la differenza di potenziale e la carica Q non possono essere aumentate illimitatamente, poiché un campo troppo intenso porterebbe alla distruzione del componente.`, 
+            a_zh: `平行板电容器内部的电场是均匀的。这意味着在极板间的每一点（边缘附近除外），电场矢量保持恒定的强度、方向和指向。在图形上，这种均匀性由平行且等距的力线表示。\n与电势差的依赖关系\n电场强度与施加在装置上的电压密切相关：\n• 正比关系：随着电容器两端电势差 (ΔV) 的增加，电场强度成比例增加。\n• 与距离的关系：场强还取决于极板间的距离 (d)；在电势相同的情况下，极板越近（d 值越小），电场越强。\n介电强度\n介电强度定义为绝缘材料在失去绝缘能力前所能承受的最大电场值。\n放置在极板间的每种介电材料都有物理耐受极限：\n• 绝缘体击穿：如果产生的电场超过介电强度值，绝缘体会「破裂」并突然变成导体。\n• 极板放电：在这种临界状态下，积累在极板上的电荷通过介质放电中和，导致电容器永久故障。\n因此，电势差和电荷 Q 不能无限增加，因为太强的场会导致元件损坏。` 
+        },
+        { 
+            q: "Riporta la storia del primo condensatore.", 
+            q_zh: "叙述第一个电容器的历史。", 
+            a: `La storia del primo condensatore è legata agli esperimenti condotti nel XVIII secolo per trovare un modo di immagazzinare l'elettricità.\nL'invenzione di Pieter van Musschenbroek\nIl merito dell'invenzione va a Pieter van Musschenbroek (1692-1761), un fisico e matematico di Leida, in Olanda. Il suo obiettivo era verificare se l’acqua contenuta in un recipiente fosse in grado di accumulare cariche elettriche.\nPer farlo, ideò un dispositivo rudimentale ma efficace:\n• Una bottiglia riempita parzialmente d’acqua.\n• Un'asta metallica, sormontata da una sfera, che entrava nel collo della bottiglia attraverso un tappo di sughero.\n• La parte finale dell'asta era immersa nell’acqua.\nLa scoperta e la "Bottiglia di Leida"\nNel 1745, mentre sorreggeva la bottiglia con una mano, Van Musschenbroek toccò accidentalmente la sferetta metallica con l'altra. In quel momento ricevette una scossa enorme, dimostrando che il dispositivo era stato capace di immagazzinare una grande quantità di elettricità.\nProprio a causa della città in cui avvenne l'esperimento, questo primo condensatore prese il nome di "Bottiglia di Leida". Essa rappresenta il primo esempio storico di dispositivo progettato per l'accumulo e il rilascio di energia elettrica.\nEvoluzione e applicazioni\nCol tempo, la struttura della bottiglia venne perfezionata: l’acqua e la mano dello sperimentatore (che fungevano da conduttori) furono sostituite da fogli metallici applicati all'interno e all'esterno del vetro.\nIl funzionamento di questo dispositivo stimolò anche l'interesse di Benjamin Franklin, il quale ipotizzò che i fulmini fossero una manifestazione naturale dello stesso fenomeno di accumulo di carica osservato nella bottiglia. Nel 1752, Franklin cercò infatti di "catturare" l'energia di un fulmine convogliandola proprio in una bottiglia di Leida tramite un aquilone.`, 
+            a_zh: `第一个电容器的历史与 18 世纪为寻找储存电力的方法而进行的实验有关。\nPieter van Musschenbroek 的发明\n发明归功于荷兰莱顿的物理学家和数学家 Pieter van Musschenbroek (1692-1761)。他的目标是验证容器中装的水是否能够积累电荷。\n为此，他设计了一个简陋但有效的装置：\n• 一个部分装满水的瓶子。\n• 一根顶端带有球体的金属杆，通过软木塞进入瓶颈。\n• 杆的末端浸入水中。\n发现与「莱顿瓶」\n1745 年，当 Van Musschenbroek 一手托着瓶子时，另一只手意外触摸了金属小球。在那一刻，他受到了巨大的电击，证明该装置能够储存大量电力。\n正是由于实验发生的城市，这个第一个电容器被命名为「莱顿瓶」。它代表了历史上第一个设计用于储存和释放电能的装置范例。\n演变与应用\n随着时间推移，瓶子的结构得到了完善：水和实验者的手（充当导体）被替换为贴在玻璃内部和外部的金属箔。\n该装置的运作也激发了本杰明·富兰克林的兴趣，他假设闪电是瓶中观察到的电荷积累现象的一种自然表现。1752 年，富兰克林实际上试图通过风筝将闪电的能量引导到莱顿瓶中来「捕捉」它。` 
+        },
+        { 
+            q: "Definisci correttamente la formazione dei fulmini e da cosa dipenda il tuono e il lampo.", 
+            q_zh: "定义闪电的形成，以及雷声和闪光的成因。", 
+            a: `I fulmini sono potenti scariche elettriche che avvengono tra le nuvole e il suolo, o tra diverse nuvole, a causa di una differenza di potenziale estremamente elevata.\nLa formazione del fulmine\nIl processo di formazione può essere suddiviso in diverse fasi:\n1. Le nuvole come condensatori: Le nuvole temporalesche si comportano come enormi condensatori naturali. Al loro interno, il movimento e l'attrito tra particelle di acqua e cristalli di ghiaccio causano una separazione di cariche: la parte superiore della nube accumula cariche positive, mentre quella inferiore cariche negative.\n2. Induzione al suolo: Per effetto dell'induzione elettrostatica, la Terra accumula cariche positive sulla superficie in corrispondenza della base della nuvola carica negativamente.\n3. Rottura del dielettrico: L'aria tra la nuvola e il suolo funge da materiale isolante (dielettrico). Quando la differenza di potenziale raggiunge valori dell'ordine di 108\n V, l'aria non riesce più a impedire il passaggio di cariche.\n4. Incontro delle scariche: Dalla nuvola parte una scarica pilota negativa verso il basso, mentre dal suolo si innalza una scarica positiva. Quando queste due scariche si incontrano, si produce la scarica luminosa vera e propria.\n\n--------------------------------------------------------------------------------\nDifferenza tra Lampo e Tuono\nSebbene avvengano simultaneamente durante la scarica, il lampo e il tuono sono manifestazioni fisiche di diversa natura:\n• Il Lampo (o bagliore): È la componente visiva del fulmine. È causato dall'emissione luminosa delle molecole d'aria che vengono eccitate dal passaggio della corrente elettrica.\n• Il Tuono: È la componente sonora. Deriva dal fortissimo calore sprigionato dal rapido movimento delle cariche elettriche; questo calore provoca un'espansione improvvisa e violenta dell'aria, che genera un'onda sonora udibile anche a grande distanza.`, 
+            a_zh: `闪电是由于极高的电势差，在云层与地面之间或不同云层之间发生的强大放电。\n闪电的形成\n形成过程可分为几个阶段：\n1. 云层作为电容器：雷雨云表现得像巨大的天然电容器。在其内部，水粒子和冰晶之间的运动和摩擦导致电荷分离：云的上部积累正电荷，而下部积累负电荷。\n2. 地面感应：由于静电感应效应，地球在对应带负电云层底部的表面积累正电荷。\n3. 介质击穿：云层与地面之间的空气充当绝缘材料（介电质）。当电势差达到 10^8 V 的数量级时，空气无法再阻止电荷通过。\n4. 放电相遇：从云层向下发出先导放电，同时从地面向上升起正放电。当这两股放电相遇时，就会产生真正的发光放电。\n--------------------------------------------------------------------------------\n闪光与雷声的区别\n虽然在放电过程中同时发生，但闪光和雷声是不同性质的物理表现：\n• 闪光（或光亮）：是闪电的视觉成分。它是由空气分子因电流通过被激发而发光引起的。\n• 雷声：是声音成分。它源于电荷快速移动释放的极强热量；这种热量导致空气突然剧烈膨胀，产生即使在很远距离也能听到的声波。` 
+        }
+    ]
+};
+
+/* --- LOGICA DELL'APP --- */
+let currentPool = [];
+let currentIndex = 0;
+let correctCount = 0;
+let wrongQuestions = [];
+let currentLang = 'it'; 
+let currentMode = ''; 
+
+function onTopicSelect() {
+    const val = document.getElementById('topic-select').value;
+    if(!val) return;
+    
+    currentPool = [...database[val]];
+    
+    document.getElementById('mode-selection').style.display = 'flex'; 
+    document.getElementById('content-area').style.display = 'none';
+    document.getElementById('review-ui').style.display = 'none';
+    document.getElementById('final-report').style.display = 'none';
+    document.getElementById('answer-panel').style.display = 'none';
+}
+
+function startMode(mode) {
+    currentMode = mode;
+    currentLang = 'it'; 
+    updateTranslateButton();
+    
+    if(mode === 'quiz') {
+        startQuiz();
+    } else {
+        startReview();
+    }
+}
+
+/* --- LOGICA QUIZ --- */
+function startQuiz() {
+    currentIndex = 0;
+    correctCount = 0;
+    wrongQuestions = [];
+    
+    document.getElementById('review-ui').style.display = 'none';
+    document.getElementById('content-area').style.display = 'flex';
+    document.getElementById('back-review-btn').style.display = 'none'; 
+
+    // Reset UI Quiz
+    document.getElementById('quiz-btn-group').style.display = 'flex';
+    document.getElementById('review-btn-group').style.display = 'none';
+    
+    showQuestion();
+}
+
+/* --- LOGICA RIPASSO --- */
+function startReview() {
+    document.getElementById('content-area').style.display = 'none'; 
+    document.getElementById('review-ui').style.display = 'block'; 
+    document.getElementById('answer-panel').style.display = 'none';
+    
+    updateReviewDropdown();
+}
+
+function updateReviewDropdown() {
+    const select = document.getElementById('review-select');
+    select.innerHTML = '<option value="" disabled selected>-- Seleziona --</option>';
+    
+    currentPool.forEach((item, idx) => {
+        let opt = document.createElement('option');
+        opt.value = idx;
+        let text = currentLang === 'it' ? item.q : item.q_zh;
+        if(text.length > 80) text = text.substring(0, 80) + "...";
+        opt.innerText = (idx + 1) + ". " + text;
+        select.appendChild(opt);
+    });
+}
+
+function onReviewQuestionSelect() {
+    const select = document.getElementById('review-select');
+    if(!select.value && select.value !== 0) return;
+    
+    currentIndex = parseInt(select.value);
+    
+    // Nascondi menu selezione, mostra domanda
+    document.getElementById('review-ui').style.display = 'none';
+    document.getElementById('content-area').style.display = 'flex';
+    document.getElementById('back-review-btn').style.display = 'block'; 
+    
+    document.getElementById('quiz-btn-group').style.display = 'none';
+    document.getElementById('review-btn-group').style.display = 'flex';
+    
+    showQuestion();
+}
+
+function backToReviewMenu() {
+    document.getElementById('content-area').style.display = 'none';
+    document.getElementById('answer-panel').style.display = 'none';
+    document.getElementById('review-ui').style.display = 'block';
+    
+    // Reset della select per estetica
+    document.getElementById('review-select').value = "";
+}
+
+/* --- FUNZIONI COMUNI --- */
+function showQuestion() {
+    if(currentMode === 'quiz' && currentIndex >= currentPool.length) {
+        finishQuiz();
+        return;
+    }
+    
+    const counterText = currentLang === 'it' ? "Domanda" : "问题";
+    document.getElementById('counter-display').innerText = 
+        currentMode === 'quiz' 
+        ? `${counterText} ${currentIndex + 1} / ${currentPool.length}`
+        : `${counterText} ${currentIndex + 1}`;
+    
+    const item = currentPool[currentIndex];
+    document.getElementById('q-display').innerText = currentLang === 'it' ? item.q : item.q_zh;
+    document.getElementById('a-display').innerText = currentLang === 'it' ? item.a : item.a_zh;
+    
+    document.getElementById('answer-panel').style.display = 'none';
+    
+    if(currentMode === 'quiz') {
+        // Reset pulsanti quiz: Mostra solo "Mostra Risposta"
+        document.getElementById('rev-btn').style.display = 'block';
+        document.getElementById('ok-btn').style.display = 'none';
+        document.getElementById('bad-btn').style.display = 'none';
+        document.getElementById('next-btn').style.display = 'none';
+    }
+}
+
+function reveal() {
+    const panel = document.getElementById('answer-panel');
+    panel.style.display = 'block';
+    panel.scrollTop = 0; 
+    
+    if(currentMode === 'quiz') {
+        document.getElementById('rev-btn').style.display = 'none';
+        document.getElementById('ok-btn').style.display = 'block';
+        document.getElementById('bad-btn').style.display = 'block';
+    }
+}
+
+function recordAnswer(isOk) {
+    if(isOk) correctCount++;
+    else wrongQuestions.push(currentPool[currentIndex].q); 
+    
+    // Nascondi pulsanti voto
+    document.getElementById('ok-btn').style.display = 'none';
+    document.getElementById('bad-btn').style.display = 'none';
+    
+    // Mostra pulsante procedi
+    document.getElementById('next-btn').style.display = 'block';
+}
+
+function nextQuestion() {
+    currentIndex++;
+    showQuestion();
+}
+
+function toggleLanguage() {
+    currentLang = (currentLang === 'it') ? 'zh' : 'it';
+    
+    const item = currentPool[currentIndex];
+    if(item) {
+        document.getElementById('q-display').innerText = (currentLang === 'it') ? item.q : item.q_zh;
+        document.getElementById('a-display').innerText = (currentLang === 'it') ? item.a : item.a_zh;
+    }
+
+    if(currentMode === 'review') {
+        const currentVal = document.getElementById('review-select').value;
+        updateReviewDropdown();
+        document.getElementById('review-select').value = currentVal;
+    }
+
+    updateTranslateButton();
+}
+
+function updateTranslateButton() {
+    const btn = document.getElementById('translate-btn');
+    if(currentLang === 'it') {
+        btn.innerText = "Traduci / 翻译"; 
+    } else {
+        btn.innerText = "Traduci / Traduci";
+    }
+}
+
+function finishQuiz() {
+    document.getElementById('content-area').style.display = 'none';
+    document.getElementById('answer-panel').style.display = 'none';
+    
+    const report = document.getElementById('final-report');
+    report.style.display = 'flex';
+    
+    const scoreMsg = currentLang === 'it' 
+        ? `Hai terminato!<br><b>Risposte corrette: ${correctCount} su ${currentPool.length}</b>`
+        : `测验结束!<br><b>答对题数: ${correctCount} / ${currentPool.length}</b>`;
+
+    document.getElementById('score-text').innerHTML = scoreMsg;
+    
+    const list = document.getElementById('to-review-list');
+    list.innerHTML = ""; 
+    
+    if (wrongQuestions.length === 0) {
+        list.innerHTML = currentLang === 'it' ? "<h3 style='color:#2e7d32'>Ottimo! Tutto corretto.</h3>" : "<h3 style='color:#2e7d32'>太棒了！全对。</h3>";
+    } else {
+        list.innerHTML = currentLang === 'it' ? "<h3>Domande da ripassare:</h3>" : "<h3>需要复习的题目:</h3>";
+        wrongQuestions.forEach(q => {
+            let item = document.createElement('div'); 
+            item.className = 'report-item'; 
+            item.innerText = q; 
+            list.appendChild(item);
+        });
+    }
+}
+</script>
+</body>
+</html>
